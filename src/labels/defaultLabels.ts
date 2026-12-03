@@ -58,7 +58,12 @@ export const defaultLabels: MapLabels = {
     dragHint: 'Glissez une icône sur la carte pour la poser',
     noMatch: 'Aucun symbole ne correspond',
     affiliation: 'Affiliation',
-    multiPointHint: 'Tracé multi-points — bientôt disponible',
+    multiPointHint: 'Cliquez, puis tracez point par point sur la carte',
+    graphicInstructions: 'Clic : ajouter un point · Entrée ou double-clic : valider · Échap : annuler',
+    graphicProgress: '{count} point(s) posé(s) — minimum {min}',
+    graphicTitle: 'Nom ou commentaire (facultatif)',
+    graphicFinish: 'Valider',
+    graphicCancel: 'Annuler',
     delete: 'Supprimer',
     categories: {
       installations: 'Installations',

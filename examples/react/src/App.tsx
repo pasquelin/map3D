@@ -451,11 +451,18 @@ export function App() {
         // un uuid qu'on rattache à la forme via `meta`, en `silent` pour ne pas
         // relancer un cycle d'events.
         onShapeAdd: (s) => {
-          console.log('[draw] + forme', s.id, s.kind, s.points.length, 'pts')
+          // `s.symbol` : symbole du catalogue — icône déposée (`kind: 'symbol'`) ou graphique
+          // tactique multi-points posé clic par clic depuis la palette (ligne ou polygone).
+          console.log('[draw] + forme', s.id, s.kind, s.points.length, 'pts', s.symbol?.key ?? '')
           const uuid = `zone-${s.id}`
           // `title` est un champ de la forme (pas de `meta`) : c'est lui qui la
-          // rend cherchable sous la rubrique « Dessins », dès qu'elle est tracée.
-          map.current?.drawing?.updateShape(s.id, { title: `Zone ${s.kind} ${s.id}`, meta: { uuid } }, { silent: true })
+          // rend cherchable sous la rubrique « Dessins », dès qu'elle est tracée. Un nom
+          // déjà saisi (commentaire d'un graphique multi-points) est conservé.
+          map.current?.drawing?.updateShape(
+            s.id,
+            { title: s.title ?? `Zone ${s.kind} ${s.id}`, meta: { uuid } },
+            { silent: true },
+          )
           console.log('[draw]   uuid rattaché :', map.current?.drawing?.getShape(s.id)?.meta)
         },
         onShapeUpdate: (s) => console.log('[draw] ~ forme', s.id, s.meta),

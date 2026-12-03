@@ -123,7 +123,16 @@ export type {
 } from './layers/DrawLayer'
 // Formes vues par l'app hôte : identité stable + métadonnées métier opaques,
 // monnaie d'échange des events par forme et du CRUD par identité.
-export type { DrawnShape, NewShape, ShapePatch, ShapeMeta, ShapeSymbol, MutateOptions } from './layers/DrawLayer'
+export type {
+  DrawnShape,
+  NewShape,
+  ShapePatch,
+  ShapeMeta,
+  ShapeSymbol,
+  MutateOptions,
+  SymbolGraphicSpec,
+  SymbolGraphicState,
+} from './layers/DrawLayer'
 // Contraintes métier du dessin utilisateur (périmètres autorisés, aire max).
 export type { DrawConstraints, DrawRejectReason } from './layers/DrawLayer'
 // Prédicats GÉODÉSIQUES (lat/lng, m²) — verdict stable, indépendant de la caméra.

@@ -31,8 +31,8 @@ export const CSS_SYMBOLS = `
 .m3d-symitem:hover{background:color-mix(in srgb,var(--m3d-text) 8%,transparent);
   border-color:var(--m3d-border)}
 .m3d-symitem:active{transform:scale(.94)}
-.m3d-symitem.m3d-disabled{cursor:default;opacity:.4}
-.m3d-symitem.m3d-disabled:hover{background:none;border-color:transparent}
+/* Graphique multi-points : se choisit au clic (pas de glisser) — curseur de clic. */
+.m3d-symitem.m3d-symitem-pick{cursor:pointer}
 /* Libellé tronqué à deux lignes : hauteur constante pour que toutes les cases d'une
    rangée s'alignent, le texte entier restant dans l'infobulle (title) au survol. */
 .m3d-symlabel{width:100%;font-size:var(--m3d-size-xs);line-height:1.15;height:2.3em;
@@ -48,4 +48,24 @@ export const CSS_SYMBOLS = `
    il représente déjà la taille à laquelle le symbole sera posé. */
 .m3d-drag-ghost.m3d-symghost,.m3d-drag-ghost.m3d-symghost.m3d-drag-over{
   transform:translate(-50%,-50%) scale(1)}
+/* Étiquette d'un graphique multi-points posé : gabarit du label de la règle, plus une
+   pastille à la couleur du trait (posée par le core) qui la relie à SA forme. Deux
+   lignes possibles : nom du catalogue, puis nom propre (commentaire) de la forme. */
+.m3d-symgraphic-label{position:absolute;left:0;top:0;background:var(--m3d-panel);
+  color:var(--m3d-text);border:1px solid var(--m3d-border);backdrop-filter:blur(12px);
+  border-left:4px solid var(--m3d-symgraphic-color,var(--m3d-accent));
+  font-size:var(--m3d-size-xs);font-weight:var(--m3d-weight-semibold);padding:3px 9px;
+  border-radius:var(--m3d-radius-sm);white-space:pre-line;text-align:center;line-height:1.35;
+  box-shadow:var(--m3d-shadow-sm);pointer-events:none}
+/* Barre de pose multi-points : en bas au centre, interactive (valider, annuler, nom). */
+.m3d-symgraphic-bar{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);
+  z-index:var(--m3d-z-ui,999);box-sizing:border-box;width:min(380px,calc(100% - 32px));
+  padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.m3d-symgraphic-head{display:flex;align-items:center;gap:8px;min-width:0}
+.m3d-symgraphic-name{flex:1;min-width:0;font-size:var(--m3d-size-sm);font-weight:var(--m3d-weight-semibold);
+  color:var(--m3d-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m3d-symgraphic-progress{font-size:var(--m3d-size-xs);color:var(--m3d-muted)}
+.m3d-symgraphic-title{box-sizing:border-box;width:100%;padding:6px 9px;border:1px solid var(--m3d-border);
+  border-radius:8px;background:transparent;color:var(--m3d-text);font-family:inherit;font-size:var(--m3d-size-xs)}
+.m3d-symgraphic-bar .m3d-confirm-ok:disabled{opacity:.45;cursor:default}
 `

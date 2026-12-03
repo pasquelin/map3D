@@ -44,8 +44,8 @@ type SymbolEntry = {
   category: string       // groupe de rangement dans la palette (chaîne libre)
   description?: string
   keywords?: string[]    // termes supplémentaires pour la recherche de la palette
-  multiPoint?: boolean   // graphique tactique (périmètre, axe, zone)
-  minPoints?: number
+  multiPoint?: boolean   // graphique tactique (périmètre, axe, zone) — tracé point par point (§ 8)
+  minPoints?: number     // multi-points : ≥ 3 = surface fermée, sinon ligne
   color?: string
   minZoom?: number       // seuil d'apparition du symbole POSÉ (cf. § 6)
   tags?: string[]        // défaut ['symbol', category]
@@ -173,9 +173,9 @@ Détails d'usage, et pourquoi :
   nom complet au survol) : un pictogramme MIL-STD seul ne dit pas de quoi il s'agit.
 - La prise est **immédiate** sur une vignette (`longPressMs: 0`) — une palette n'a pas
   de clic à préserver, contrairement à un marker dont le clic ouvre une fiche.
-- Les entrées `multiPoint` sont **listées mais grisées** plutôt que masquées, pour ne
-  pas faire croire à un catalogue incomplet. Elles sont **ignorées au dépôt** : elles
-  se posent par collecte de points successifs, mode qui n'est pas encore implémenté.
+- Les entrées `multiPoint` (graphiques tactiques) se **choisissent au clic**, pas au
+  glisser : un dépôt ne donne qu'un point. Le clic ferme la palette et lance la pose du
+  graphique sur la carte, point par point — cf. [§ 8](#8-graphiques-tactiques-multi-points).
 - Le panneau n'est monté qu'ouvert : fermé, il n'appelle pas le renderer.
 
 Une vignette saisie est une charge du drag-and-drop générique (`engine.drag`, cf.
@@ -206,6 +206,12 @@ symbols.setAffiliation(v)
 symbols.paletteOpen          // publié par le bouton, jamais relu par lui
 symbols.setPaletteOpen(open)
 symbols.place(key, at, variant?)   // pose un symbole → id, ou null
+symbols.count                // symboles posés, icônes ET graphiques multi-points
+symbols.graphic              // pose multi-points en cours, ou null (§ 8)
+symbols.startGraphic(key)    // arme la pose d'une entrée `multiPoint` → booléen
+symbols.finishGraphic()      // valide → id de la forme, ou null s'il manque des points
+symbols.cancelGraphic()
+symbols.setGraphicTitle(t)   // nom (commentaire) posé avec le graphique
 ```
 
 Le reste est le CRUD des formes : `addShape`, `updateShape`, `removeShape`,
@@ -270,6 +276,68 @@ symbols.place('hopital', { lat, lng })
 
 **Recevoir un dépôt ailleurs sur la carte** — `useMapDropZone({ accept, onDrop })`,
 qui livre la lat/lng visée par raycast ellipsoïde (juste en vue inclinée comme en 2D).
+
+---
+
+## 8. Graphiques tactiques multi-points
+
+Les entrées `multiPoint` du catalogue — ligne de phase, limite de progression, périmètre,
+zone d'intervention, objectif… — ne se déposent pas : elles se **tracent point par point**.
+
+1. Dans la palette, un **clic** sur l'entrée ferme le panneau et arme la pose (l'outil
+   `symbol` prend les clics).
+2. Chaque clic sur la carte ajoute un **point de contrôle** ; un segment élastique suit le
+   curseur.
+3. **Entrée**, un **double-clic** (ou un clic sur le dernier point), ou **Valider** dans
+   la barre de pose terminent — dès que le `minPoints` du catalogue est atteint. Une
+   surface se ferme aussi d'un clic sur son premier point (aimant, comme le polygone).
+4. **Échap** ou **Annuler** abandonnent : rien n'est créé. Changer d'outil valide un
+   graphique complet et abandonne un graphique incomplet. Rouvrir la palette garde les
+   points posés ; y choisir une autre entrée abandonne la pose en cours.
+
+Pendant la pose, une **barre** (montée par `<DrawLayer>`, rien à câbler) affiche l'entrée,
+les points posés sur le minimum exigé, un champ **nom / commentaire** facultatif, et les
+boutons Valider / Annuler. Ses textes sont dans `labels.symbols` (`graphicProgress`,
+`graphicInstructions`, `graphicTitle`, `graphicFinish`, `graphicCancel`).
+
+**Ce qui est créé** est une forme de dessin ordinaire porteuse de `symbol: { key, variant }` :
+
+| Entrée | Forme |
+|---|---|
+| `minPoints < 3` (lignes) | `kind: 'line'`, ouverte, N points |
+| `minPoints ≥ 3` (surfaces) | `kind: 'polygon'`, fermée, remplie |
+
+Elle hérite donc de **tout** ce qu'ont les formes : poignées par sommet pour déplacer
+chaque point de contrôle, déplacement/rotation de l'ensemble, `Suppr`, gomme,
+undo/redo, `toGeoJSON` / `fromGeoJSON` (avec `symbol` préservé), events par forme.
+Tags : `['symbol', <clé>]`, et `config.erase.targets.symbol` les gouverne comme les icônes.
+
+Style : couleur de l'entrée (`SymbolEntry.color`), sinon de l'affiliation, sinon de
+l'outil ; épaisseur et remplissage viennent de `config.interaction.symbols.graphic`
+(`width: 3`, `fillOpacity: 0.1`). Une **étiquette** posée au centre de la surface (au
+milieu de la ligne) donne le nom traduit du catalogue, puis le `title` de la forme (le
+commentaire saisi à la pose), avec une pastille à la couleur du trait.
+
+```tsx
+const { symbols } = useDrawing()
+// Depuis votre propre UI plutôt que la palette :
+symbols.startGraphic('phaseLine')
+```
+
+```tsx
+<Map
+  draw={{
+    onShapeAdd: (s) => {
+      if (s.symbol && s.kind !== 'symbol') sauverGraphique(s.symbol.key, s.points, s.title)
+    },
+  }}
+/>
+```
+
+> La géométrie est dessinée par map3d (ligne ou surface à la couleur du catalogue) : les
+> **décorations** MIL-STD calculées par le SDK pour certains graphiques (modificateurs
+> texte, tirets) ne sont pas tracées. Le SIDC et l'affiliation sont conservés
+> (`symbol.key` + `symbol.variant`).
 
 ---
 

@@ -121,6 +121,17 @@ export type InteractionConfig = {
     sizePx: number
     /** Taille des vignettes de la grille de la palette. */
     previewSizePx: number
+    /**
+     * Graphiques tactiques multi-points (entrées `multiPoint` du catalogue) : style de la
+     * forme posée. La couleur, elle, vient du catalogue (`SymbolEntry.color`), sinon de
+     * l'affiliation, sinon des réglages de l'outil.
+     */
+    graphic: {
+      /** Épaisseur du trait (px écran). */
+      width: number
+      /** Opacité du remplissage d'une surface (0 = contour seul). */
+      fillOpacity: number
+    }
   }
   shortcuts: ShortcutsConfig
 }
