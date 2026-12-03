@@ -402,6 +402,11 @@ engine.inputInterceptor = monIntercepteur   // `null` pour désarmer
 Rendre `true` **consomme** l'événement : la caméra ne bouge pas. C'est ce qui rend le
 dessin et la loupe **mutuellement exclusifs** — il n'y a qu'un intercepteur.
 
+Un appui consommé (`true` en phase `down`) donne **tout le geste** à l'outil : son relâché
+n'émet jamais de `click` carte, même si l'intercepteur rend `false` en phase `up` ou a été
+désarmé entre-temps (outil qui se relâche à l'appui, comme la validation d'un graphique
+multi-points au double-clic). Pan et rotation restent gelés jusqu'au relâché.
+
 `setDrawingSuspended(true)` le neutralise temporairement : c'est ce que fait la barre
 espace (pan caméra pendant un tracé, qui reprend exactement où il en était).
 

@@ -401,6 +401,12 @@ interceptor does not have to re-pick the point under the pointer itself.
 Returning `true` **consumes** the event: the camera does not move. This is what makes
 drawing and the lens **mutually exclusive** — there is only one interceptor.
 
+A consumed press (`true` in the `down` phase) hands the **whole gesture** to the tool: its
+release never emits a map `click`, even if the interceptor returns `false` in the `up`
+phase or was disarmed in between (a tool that releases itself on the press, like a
+multi-point graphic validated by double-click). Pan and rotation stay frozen until the
+release.
+
 `setDrawingSuspended(true)` neutralises it temporarily: that is what the space bar does
 (camera pan during a stroke, which resumes exactly where it was).
 

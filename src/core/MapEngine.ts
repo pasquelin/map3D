@@ -550,7 +550,12 @@ export class MapEngine {
   private viewDirty = true
   private cachedView: MapView | null = null
 
-  private pointerDrag: { x: number; y: number; moved: number } | null = null
+  /**
+   * Geste souris en cours. `intercepted` : l'appui a été CONSOMMÉ par un outil — le
+   * relâché n'émet alors jamais de `click` carte, même si l'outil a rendu la main entre
+   * les deux (pose multi-points validée à l'appui, qui relâche l'outil avant le relâché).
+   */
+  private pointerDrag: { x: number; y: number; moved: number; intercepted: boolean } | null = null
 
   private buildingPickMode = false
   private graticuleVisible = false
@@ -2608,8 +2613,10 @@ export class MapEngine {
     const controlling = this.camera.update(dt)
 
     // En dessin : neutralise pan/rotation avant l'update (le zoom molette passe).
-    // Suspendu (barre espace) : la caméra reprend la main sans quitter l'outil.
-    if (this.drawingMode && !this.drawingSuspended) this.freezeControlsPanRotate()
+    // Suspendu (barre espace) : la caméra reprend la main sans quitter l'outil. Le gel
+    // tient aussi jusqu'au relâché d'un appui pris par un outil qui a rendu la main entre-temps
+    // (pose multi-points validée à l'appui) : sinon le moindre tremblement ferait tourner le globe.
+    if (!this.drawingSuspended && (this.drawingMode || this.pointerDrag?.intercepted)) this.freezeControlsPanRotate()
     /**
      * Le piéton est le TROISIÈME pilote (cf. `Camera.update`) et prime sur les deux autres :
      * `GlobeControls` est gelé, et `applyKeyNav` — dont le modèle orbital fait TOURNER la
@@ -3449,9 +3456,9 @@ export class MapEngine {
   }
 
   private onPointerDown = (e: PointerEvent): void => {
-    this.pointerDrag = { x: e.clientX, y: e.clientY, moved: 0 }
+    this.pointerDrag = { x: e.clientX, y: e.clientY, moved: 0, intercepted: false }
     if (this.toolsActive && this.inputInterceptor && e.button === 0) {
-      this.inputInterceptor('down', this.pickAt(e), e)
+      this.pointerDrag.intercepted = this.inputInterceptor('down', this.pickAt(e), e)
     }
   }
 
@@ -3488,9 +3495,12 @@ export class MapEngine {
   private onPointerUp = (e: PointerEvent): void => {
     const drag = this.pointerDrag
     this.pointerDrag = null
-    // L'interceptor rend un booléen « consommé » : false (ex. dessin suspendu par
-    // la barre espace) → l'événement reste au moteur, le `click` doit être émis.
+    // L'interceptor rend un booléen « consommé ». Un appui NON consommé (ex. dessin suspendu
+    // par la barre espace) laisse le geste au moteur, qui émet le `click`. Un appui consommé
+    // le garde à l'outil jusqu'au bout, même si le relâché rend `false`.
     if (this.toolsActive && this.inputInterceptor?.('up', this.pickAt(e), e)) return
+    // Appui pris par un outil qui a rendu la main avant le relâché : le geste lui appartenait.
+    if (drag?.intercepted) return
     // Carte totalement inerte : aucun clic n'en sort. En `'view'` il passe — c'est
     // ce qui distingue « consultable » de « image ».
     if (this.interactiveMode === false) return

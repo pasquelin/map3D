@@ -16,6 +16,7 @@ import {
   type NewShape,
   type SelectMode,
   type ShapePatch,
+  type SymbolGraphicState,
 } from '../../layers/DrawLayer'
 import { DrawSettings, type ToolSettings } from '../../layers/draw/DrawSettings'
 import { makeDistanceFormatter } from '../../labels/measure'
@@ -190,6 +191,12 @@ export function DrawLayer(props: DrawLayerProps) {
   valueRef.current = props.value
   /** Relâche la suspension barre-espace (posée par l'effet dédié plus bas). */
   const releaseSpaceRef = useRef<() => void>(() => {})
+  /**
+   * Pose multi-points et noms des étiquettes : branchés sur le core à sa CRÉATION (comme
+   * `onShapeAdd`), lus par ref — leurs sources (`useDrawSymbols`, labels) sont posées plus bas.
+   */
+  const graphicSinkRef = useRef<(s: SymbolGraphicState | null) => void>(() => {})
+  const symbolLabelRef = useRef<(key: string) => string>((key) => key)
 
   // Mémoïsé sur le CONTENU, comme `presets` juste en dessous : depuis que `toolbar.tools`
   // alimente `draw.tools` par défaut, un hôte qui écrit sa barre en littéral inline
@@ -387,6 +394,8 @@ export function DrawLayer(props: DrawLayerProps) {
     core.onShapeEdit = (s) => shapeCbRef.current.edit?.(s)
     core.onReject = (reason, s) => shapeCbRef.current.reject?.(reason, s)
     core.onErase = (result) => onEraseRef.current?.(result)
+    core.onSymbolGraphicChange = (s) => graphicSinkRef.current(s)
+    core.setSymbolLabel((key) => symbolLabelRef.current(key))
     core.constraints = constraintsRef.current ?? null
     // Registre des sélectionnables externes (markers) : le core gère tout le
     // cycle de vie (prune, routage des clics) — débranché par son dispose().
@@ -612,6 +621,7 @@ export function DrawLayer(props: DrawLayerProps) {
     symbolCount,
     moveSymbol,
     graphic,
+    onGraphicChange,
     startGraphic,
     finishGraphic,
     cancelGraphic,
@@ -634,14 +644,22 @@ export function DrawLayer(props: DrawLayerProps) {
     if (tool === 'symbol' && !graphic) setTool(null)
   }, [tool, graphic, setTool])
 
-  // Nom des étiquettes de graphiques multi-points : libellé TRADUIT du catalogue.
-  useEffect(() => {
+  graphicSinkRef.current = onGraphicChange
+
+  // Nom des étiquettes de graphiques multi-points : libellé TRADUIT du catalogue. Le
+  // résolveur est lu par ref par le core ; l'effet ne sert qu'à rafraîchir les étiquettes
+  // déjà posées quand la langue ou le catalogue changent.
+  const symbolLabel = useMemo(() => {
     const byKey = new Map(symbolCatalog.entries.map((e) => [e.key, e]))
-    coreRef.current?.setSymbolLabel((key) => {
+    return (key: string) => {
       const entry = byKey.get(key)
       return entry ? symbolText(labels, entry).label : key
-    })
-  }, [labels, symbolCatalog, coreReady])
+    }
+  }, [labels, symbolCatalog])
+  symbolLabelRef.current = symbolLabel
+  useEffect(() => {
+    coreRef.current?.setSymbolLabel((key) => symbolLabelRef.current(key))
+  }, [symbolLabel])
 
   // Menu contextuel d'un symbole posé — PARITÉ markers. `props.markerMenu` arrive DÉJÀ
   // lié aux relations par `<MapSurfaces>` (même helper que les markers/loupe/sélection).
@@ -882,7 +900,7 @@ export function DrawLayer(props: DrawLayerProps) {
             onErase={eraseSymbol}
           />
         )}
-        {graphic && <SymbolGraphicBar />}
+        {graphic && <SymbolGraphicBar key={graphic.key} />}
         {props.children}
       </DrawPresetsContext.Provider>
     </DrawingContext.Provider>

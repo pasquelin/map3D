@@ -168,6 +168,41 @@ describe('DrawLayer — graphiques tactiques multi-points', () => {
     expect(layer.symbolCount()).toBe(0)
   })
 
+  it('au doigt (aucun survol avant l’appui), chaque appui pose SON point', () => {
+    const layer = makeLayer()
+    arm(layer, false)
+    for (const p of [A, B, C]) layer.interceptor('down', p, { detail: 1 } as PointerEvent)
+    const id = layer.finishSymbolGraphic()!
+    expect(layer.getShape(id)!.points).toEqual([A, B, C])
+  })
+
+  it('validé par un clic carte : la fin est annoncée tout de suite', () => {
+    const layer = makeLayer()
+    const states: Array<SymbolGraphicState | null> = []
+    layer.onSymbolGraphicChange = (s) => states.push(s)
+    arm(layer, false)
+    click(layer, A)
+    click(layer, B)
+    click(layer, B, 2)
+    expect(layer.getShapes()).toHaveLength(1)
+    expect(states.at(-1)).toBeNull()
+    // Plus rien d'armé : les gestes suivants retournent à la carte. Le `click` carte du
+    // relâché de CE geste est retenu par le moteur (appui consommé, cf. `MapEngine`).
+    expect(layer.interceptor('up', B, { detail: 2 } as PointerEvent)).toBe(false)
+  })
+
+  it('ignore les réglages de trait de l’outil (pointillé, remplissage)', () => {
+    const layer = makeLayer()
+    layer.defaultsFor = () => ({ ...DEFAULTS, stroke: 'dashed', fillColor: '#000000' })
+    arm(layer, true)
+    click(layer, A)
+    click(layer, B)
+    click(layer, C)
+    const s = layer.getShape(layer.finishSymbolGraphic()!)!
+    expect(s.style.stroke).toBe('solid')
+    expect(s.style.fillColor).toBe('#2196F3')
+  })
+
   it('undo retire le graphique posé', () => {
     const layer = makeLayer()
     arm(layer, false)

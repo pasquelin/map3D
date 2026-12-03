@@ -279,8 +279,6 @@ qui livre la lat/lng visée par raycast ellipsoïde (juste en vue inclinée comm
 
 ---
 
----
-
 ## 8. Graphiques tactiques multi-points
 
 Les entrées `multiPoint` du catalogue — ligne de phase, limite de progression, périmètre,
@@ -294,7 +292,8 @@ zone d'intervention, objectif… — ne se déposent pas : elles se **tracent po
    la barre de pose terminent — dès que le `minPoints` du catalogue est atteint. Une
    surface se ferme aussi d'un clic sur son premier point (aimant, comme le polygone).
 4. **Échap** ou **Annuler** abandonnent : rien n'est créé. Changer d'outil valide un
-   graphique complet et abandonne un graphique incomplet.
+   graphique complet et abandonne un graphique incomplet. Rouvrir la palette garde les
+   points posés ; y choisir une autre entrée abandonne la pose en cours.
 
 Pendant la pose, une **barre** (montée par `<DrawLayer>`, rien à câbler) affiche l'entrée,
 les points posés sur le minimum exigé, un champ **nom / commentaire** facultatif, et les

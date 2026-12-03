@@ -280,8 +280,6 @@ yields the targeted lat/lng via ellipsoid raycast (accurate in a tilted view as 
 
 ---
 
----
-
 ## 8. Multi-point tactical graphics
 
 The catalogue's `multiPoint` entries — phase line, limit of advance, boundary, area of
@@ -294,7 +292,8 @@ operations, objective… — are not dropped: they are **drawn point by point**.
    placement bar finish it — as soon as the catalogue's `minPoints` is reached. An area
    also closes with a click on its first point (magnet, like the polygon).
 4. **Escape** or **Cancel** abandons it: nothing is created. Switching tools validates a
-   complete graphic and abandons an incomplete one.
+   complete graphic and abandons an incomplete one. Reopening the palette keeps the
+   points placed; picking another entry there abandons the placement in progress.
 
 During placement, a **bar** (mounted by `<DrawLayer>`, nothing to wire) shows the entry,
 the points placed against the required minimum, an optional **name/comment** field, and

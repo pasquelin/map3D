@@ -153,6 +153,8 @@ export type SymbolGraphicState = {
   /** Points de contrôle déjà posés (le point élastique sous le curseur exclu). */
   points: number
   title?: string
+  /** Couleur du trait demandée à l'armement (`SymbolGraphicSpec.style.color`). */
+  color?: string
 }
 
 export type Drawing = {
@@ -770,15 +772,16 @@ export class DrawLayer implements Layer {
     // et transformerait la forme à la reprise de l'outil sélection.
     if (this.editCtl?.active) this.editCtl.cancel()
     // Graphique multi-points : quitter l'outil le VALIDE s'il a assez de points (même
-    // règle que le polygone ci-dessous), l'abandonne sinon. `'symbol'` → `'symbol'`
-    // (un autre graphique choisi dans la palette) le laisse à `startSymbolGraphic`.
-    if (this.graphic && tool !== 'symbol') {
-      if (this.finishSymbolGraphic() === null) this.cancelSymbolGraphic()
+    // règle que le polygone), l'abandonne sinon. `'symbol'` → `'symbol'` ne touche à rien :
+    // c'est `startSymbolGraphic` qui suit, et il abandonne la pose en cours.
+    if (this.graphic) {
+      if (tool !== 'symbol' && this.finishSymbolGraphic() === null) this.cancelSymbolGraphic()
+    } else {
+      // Un polygone en cours (mode clic) est VALIDÉ au changement d'outil au lieu
+      // d'être jeté — sinon cliquer sur « main » fait disparaître le tracé.
+      if (this.live && this.mode === 'click' && this.live.kind === 'polygon') this.closeCurrent()
+      else this.cancelLive()
     }
-    // Un polygone en cours (mode clic) est VALIDÉ au changement d'outil au lieu
-    // d'être jeté — sinon cliquer sur « main » fait disparaître le tracé.
-    if (this.live && this.mode === 'click' && this.live.kind === 'polygon') this.closeCurrent()
-    else this.cancelLive()
     // Quitter l'outil sélection OU la gomme (tout mode) abandonne sélection et marquee en
     // cours — volontairement plus large que `isEraseSelect()` : on nettoie en sortant d'`erase`.
     if ((this.tool === 'select' || this.tool === 'erase') && tool !== this.tool) {
@@ -914,6 +917,9 @@ export class DrawLayer implements Layer {
     }
     if (g.variant !== undefined) s.variant = g.variant
     if (g.title) s.title = g.title
+    // Couleur EFFECTIVE du trait — celle des réglages de l'outil quand le catalogue n'en
+    // donne pas —, pour que la pastille de la barre soit celle de la forme.
+    s.color = g.style?.color ?? (this.defaultsFor?.(g.closed ? 'polygon' : 'line') ?? this.defaults).color
     return s
   }
 
@@ -964,20 +970,22 @@ export class DrawLayer implements Layer {
   private handleGraphic(g: SymbolGraphicSpec, phase: PointerPhase, p: LatLng, clicks: number): boolean {
     if (phase === 'down') {
       if (this.live && this.mode === 'click') {
+        const pts = this.live.points
         // Double-clic, ou clic sur le DERNIER point posé : le premier clic a déjà posé le
         // point, le second valide. La proximité écran couvre le double-clic même là où
         // `PointerEvent.detail` reste à 0 (il ne compte les clics que sur certains moteurs).
-        const last = this.live.points[this.live.points.length - 2]!
-        if (clicks >= 2 || this.nearScreen(last, p)) {
+        if (clicks >= 2 || this.nearScreen(pts[pts.length - 2]!, p)) {
           this.finishSymbolGraphic()
           return true
         }
-        const first = this.live.points[0]!
-        if (g.closed && this.live.points.length - 1 >= g.minPoints && (this.snapping || this.nearFirst(first, p))) {
+        if (g.closed && pts.length - 1 >= g.minPoints && (this.snapping || this.nearFirst(pts[0]!, p))) {
           this.finishSymbolGraphic()
           return true
         }
-        this.live.points.push(p)
+        // Le point posé est celui de l'APPUI, pas l'élastique : au doigt, aucun survol ne
+        // précède l'appui et l'élastique est encore sur le point précédent.
+        pts[pts.length - 1] = p
+        pts.push({ ...p })
       } else {
         this.startGraphicLive(g, p)
       }
@@ -985,7 +993,9 @@ export class DrawLayer implements Layer {
       this.notifyGraphic()
     } else if (phase === 'move' && this.live) {
       const first = this.live.points[0]!
-      this.snapping = g.closed && this.nearFirst(first, p)
+      // Aimant de fermeture : seulement une fois le minimum atteint, sinon un clic près
+      // du premier sommet en figerait une copie et la surface se toucherait elle-même.
+      this.snapping = g.closed && this.live.points.length - 1 >= g.minPoints && this.nearFirst(first, p)
       this.live.points[this.live.points.length - 1] = this.snapping ? { ...first } : p
       this.rebuildLive()
     }
@@ -1004,11 +1014,14 @@ export class DrawLayer implements Layer {
       title: g.title,
       points: [p, { ...p }],
       color: st.color ?? base.color,
-      fillColor: st.fillColor ?? base.fillColor,
+      // Couleur de remplissage, opacité et motif du trait ne viennent PAS des réglages de l'outil :
+      // une ligne de phase sort pleine et à la couleur du catalogue, même si l'utilisateur
+      // a mis ses lignes en pointillé.
+      fillColor: st.fillColor ?? st.color ?? base.fillColor,
       width: st.width ?? base.width,
       fillOpacity: st.fillOpacity ?? base.fillOpacity,
-      strokeOpacity: st.strokeOpacity ?? base.strokeOpacity,
-      stroke: st.stroke ?? base.stroke,
+      strokeOpacity: st.strokeOpacity,
+      stroke: st.stroke ?? 'solid',
       closed: g.closed,
       tags: defaultTags(kind, symbol),
       symbol,
@@ -1610,15 +1623,18 @@ export class DrawLayer implements Layer {
       if (phase !== 'move' || this.selection.marquee()) this.overlayDirty = true
       return consumed
     }
+    // Outil `symbol` : seule la pose multi-points capte le clic. Sans graphique armé, il
+    // n'y a rien à tracer — le clic tombait sinon dans le tracé au glisser générique et
+    // créait une forme `symbol` sans clé de catalogue.
+    if (this.tool === 'symbol') {
+      if (!this.graphic) return false
+      return latLng ? this.handleGraphic(this.graphic, phase, latLng, e.detail) : true
+    }
     if (!latLng) return true
     if (this.tool === 'erase') {
       if (phase === 'down') this.eraseAt(latLng)
       return true
     }
-    // Outil `symbol` : seule la pose multi-points capte le clic. Sans graphique armé, il
-    // n'y a rien à tracer — le clic tombait sinon dans le tracé au glisser générique et
-    // créait une forme `symbol` sans clé de catalogue.
-    if (this.tool === 'symbol') return this.graphic ? this.handleGraphic(this.graphic, phase, latLng, e.detail) : false
     return this.handleDraw(phase, latLng)
   }
 
@@ -2679,6 +2695,8 @@ export class DrawLayer implements Layer {
     // puis débranche le registre (consumer + abonnement prune).
     this.externalSelectables?.apply(new Set())
     this.setExternalSelectables(null)
+    // Pose en cours abandonnée : sa barre ne doit pas survivre au core.
+    this.cancelSymbolGraphic()
     for (const d of [...this.drawings]) this.dropDrawing(d.id)
     this.cancelLive()
     this.drawings = []

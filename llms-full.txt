@@ -4036,8 +4036,6 @@ yields the targeted lat/lng via ellipsoid raycast (accurate in a tilted view as 
 
 ---
 
----
-
 ## 8. Multi-point tactical graphics
 
 The catalogue's `multiPoint` entries — phase line, limit of advance, boundary, area of
@@ -4050,7 +4048,8 @@ operations, objective… — are not dropped: they are **drawn point by point**.
    placement bar finish it — as soon as the catalogue's `minPoints` is reached. An area
    also closes with a click on its first point (magnet, like the polygon).
 4. **Escape** or **Cancel** abandons it: nothing is created. Switching tools validates a
-   complete graphic and abandons an incomplete one.
+   complete graphic and abandons an incomplete one. Reopening the palette keeps the
+   points placed; picking another entry there abandons the placement in progress.
 
 During placement, a **bar** (mounted by `<DrawLayer>`, nothing to wire) shows the entry,
 the points placed against the required minimum, an optional **name/comment** field, and
@@ -7977,6 +7976,12 @@ interceptor does not have to re-pick the point under the pointer itself.
 
 Returning `true` **consumes** the event: the camera does not move. This is what makes
 drawing and the lens **mutually exclusive** — there is only one interceptor.
+
+A consumed press (`true` in the `down` phase) hands the **whole gesture** to the tool: its
+release never emits a map `click`, even if the interceptor returns `false` in the `up`
+phase or was disarmed in between (a tool that releases itself on the press, like a
+multi-point graphic validated by double-click). Pan and rotation stay frozen until the
+release.
 
 `setDrawingSuspended(true)` neutralises it temporarily: that is what the space bar does
 (camera pan during a stroke, which resumes exactly where it was).

@@ -140,8 +140,6 @@ function SymbolPanel({ close }: { close: () => void }) {
     for (const entry of symbols.catalog.entries) out.set(entry.key, symbolText(labels, entry))
     return out
   }, [symbols.catalog, labels])
-  // Variantes DÉCLARÉES PAR LE CATALOGUE (un catalogue sans variantes n'affiche pas
-  // de sélecteur) ; leurs libellés viennent des labels, donc traduisibles.
   // Choix d'un graphique multi-points : la palette se ferme pour libérer la carte, où
   // la pose commence. Stable tant que le contexte d'actions l'est (vignettes `memo`).
   const startGraphic = symbols.startGraphic
@@ -151,6 +149,8 @@ function SymbolPanel({ close }: { close: () => void }) {
     },
     [startGraphic, close],
   )
+  // Variantes DÉCLARÉES PAR LE CATALOGUE (un catalogue sans variantes n'affiche pas
+  // de sélecteur) ; leurs libellés viennent des labels, donc traduisibles.
   const variantColors = symbols.catalog.variantColors
   const affiliations = variantColors ? Object.keys(variantColors) : []
 
@@ -265,7 +265,16 @@ const PaletteItem = memo(function PaletteItem({
     <div
       onPointerDown={multi ? undefined : drag.onPointerDown}
       onClick={multi ? () => onPick(entry.key) : undefined}
-      onKeyDown={multi ? (e) => (e.key === 'Enter' || e.key === ' ') && onPick(entry.key) : undefined}
+      onKeyDown={
+        multi
+          ? (e) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return
+              // Espace ferait défiler le panneau, comme sur tout `role="button"` non natif.
+              e.preventDefault()
+              onPick(entry.key)
+            }
+          : undefined
+      }
       role={multi ? 'button' : undefined}
       tabIndex={multi ? 0 : undefined}
       // `drag.className` porte `touch-action:none` : l'omettre laisserait le geste de

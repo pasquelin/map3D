@@ -43,6 +43,8 @@ export function useDrawSymbols(
   symbolCount: number
   moveSymbol: (id: string, at: LatLng) => void
   graphic: SymbolGraphicState | null
+  /** À brancher sur `core.onSymbolGraphicChange` (identité stable). */
+  onGraphicChange: (state: SymbolGraphicState | null) => void
   startGraphic: (key: string) => boolean
   finishGraphic: () => string | null
   cancelGraphic: () => void
@@ -64,10 +66,22 @@ export function useDrawSymbols(
   // chargement de la symbologie.
   const [paletteOpen, setPaletteOpen] = useState(false)
 
+  // Pose multi-points en cours : reflet de l'état du core, notifié par lui (cf. `onGraphicChange`).
+  const [graphic, setGraphic] = useState<SymbolGraphicState | null>(null)
+
   // Même exclusivité que la loupe : ouvrir la palette abandonne l'outil de tracé.
   // On ne dessine pas un rectangle en posant un symbole, et deux boutons allumés
-  // dans la barre ne diraient plus lequel des deux reçoit le prochain geste.
-  useYieldsTool(paletteOpen, toolRef, setTool)
+  // dans la barre ne diraient plus lequel des deux reçoit le prochain geste. Sauf pendant
+  // une pose multi-points : rouvrir la palette pour la consulter n'a pas à jeter les points
+  // déjà posés. La pose est lue dans le core À L'OUVERTURE et non mise dans la condition :
+  // sa fin, palette encore ouverte, relâcherait sinon l'outil que l'utilisateur vient de prendre.
+  const yieldTool = useCallback(
+    (t: DrawTool | null) => {
+      if (!coreRef.current?.symbolGraphicState()) setTool(t)
+    },
+    [coreRef, setTool],
+  )
+  useYieldsTool(paletteOpen, toolRef, yieldTool)
   // Le SDK, une fois chargé, le reste : refermer la palette ne doit pas démonter la
   // couche de symboles ni relancer un téléchargement à la réouverture.
   const graphicsWanted = useRef(false)
@@ -162,17 +176,9 @@ export function useDrawSymbols(
   // ── Graphiques tactiques multi-points ──
   // L'état vit dans le core (le tracé en cours) ; React n'en garde que le reflet notifié,
   // qui pilote la barre de pose. Entrée et Échap passent par le core sans nous : seule
-  // cette notification dit à coup sûr que la pose est finie.
-  const [graphic, setGraphic] = useState<SymbolGraphicState | null>(null)
-  useEffect(() => {
-    const core = coreRef.current
-    if (!core) return
-    core.onSymbolGraphicChange = setGraphic
-    return () => {
-      if (core.onSymbolGraphicChange === setGraphic) core.onSymbolGraphicChange = undefined
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [coreReady])
+  // cette notification dit à coup sûr que la pose est finie. Elle est branchée par
+  // `<DrawLayer>` À LA CRÉATION du core (`onGraphicChange`), comme ses autres callbacks :
+  // un core recréé (moteur ou overlay changés) la reçoit sans dépendre d'un effet ici.
 
   // Lue au moment du clic (latest ref) : le catalogue, l'affiliation et le style courants,
   // sans recomposer les actions — elles restent d'identité stable pour la palette.
@@ -185,6 +191,11 @@ export function useDrawSymbols(
         const { symbolCatalog: catalog, affiliation: a, symbolsEnabled: enabled, graphicStyle: st } = graphicCtx.current
         const entry = catalog.entries.find((e) => e.key === key)
         if (!core || !enabled || !entry?.multiPoint) return false
+        // Même entrée, même affiliation, déjà en pose (recliquée dans la palette rouverte) : on
+        // la garde, ses points avec — recommencer à zéro sur un clic de confirmation serait
+        // une perte. Une autre affiliation, elle, recommence la pose avec la nouvelle.
+        const current = core.symbolGraphicState()
+        if (current?.key === key && current.variant === (a || undefined)) return true
         // L'outil `symbol` reçoit les clics ; s'il n'est pas autorisé (`tools`), rien ne
         // s'arme — mieux qu'une barre de pose affichée sur une carte sourde aux clics.
         setTool('symbol')
@@ -218,6 +229,7 @@ export function useDrawSymbols(
   return {
     ...graphicActions,
     graphic,
+    onGraphicChange: setGraphic,
     symbolCount,
     symbolsEnabled,
     symbolCatalog,

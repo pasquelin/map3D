@@ -36,6 +36,10 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 - **Une forme porteuse de `symbol` est un symbole, quel que soit son `kind`** : tags par
   défaut `['symbol', <clé>]` et cible de gomme `config.erase.targets.symbol` (auparavant
   réservés à `kind: 'symbol'`).
+- **Un appui consommé par un outil n'émet plus de `click` carte au relâché**, même si
+  l'outil a rendu la main entre les deux (`MapEngine`). C'est le cas d'un graphique
+  multi-points validé par un double-clic : l'outil se relâche à l'appui, et l'hôte recevait
+  le relâché comme un clic carte (désélection, ouverture de fiche…).
 - **Outil `symbol` sans pose armée** (touche `Y` seule) : il ne capte plus les clics de la
   carte et se relâche aussitôt. Il traçait auparavant une forme `kind: 'symbol'` sans clé
   de catalogue.
