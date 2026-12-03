@@ -6,6 +6,8 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+## [0.8.0] — 2026-12-03
+
 ### Ajouté
 
 - **Graphiques tactiques multi-points** (lignes de phase, limites, périmètres, zones
