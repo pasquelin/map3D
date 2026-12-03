@@ -541,6 +541,8 @@ export class DrawLayer implements Layer {
 
   /** Graphique multi-points en cours de pose (`null` = aucun). */
   private graphic: SymbolGraphicSpec | null = null
+  /** Pose suspendue (palette ouverte par-dessus) : clics, Entrée et Échap ne la touchent pas. */
+  private graphicPaused = false
   /**
    * Notifiée quand la pose multi-points commence, gagne ou perd un point, ou se termine
    * (`null`) — validée, annulée ou abandonnée par un changement d'outil. C'est le seul
@@ -921,6 +923,15 @@ export class DrawLayer implements Layer {
     // donne pas —, pour que la pastille de la barre soit celle de la forme.
     s.color = g.style?.color ?? (this.defaultsFor?.(g.closed ? 'polygon' : 'line') ?? this.defaults).color
     return s
+  }
+
+  /**
+   * Suspend la pose pendant qu'une surface la recouvre (palette rouverte) : les gestes qui
+   * referment cette surface — clic carte, Échap — ne doivent ni poser de point, ni valider,
+   * ni abandonner. Les boutons de la barre de pose, eux, restent actifs.
+   */
+  setSymbolGraphicPaused(paused: boolean): void {
+    this.graphicPaused = paused
   }
 
   /** Nom (commentaire) du graphique en cours — posé avec lui à la validation. */
@@ -1423,9 +1434,10 @@ export class DrawLayer implements Layer {
       return true
     }
     if (this.tool === 'select' || this.isEraseSelect()) return this.selection.escape()
-    // Graphique multi-points : Échap abandonne la pose entière, pas seulement ses points.
+    // Graphique multi-points : Échap abandonne la pose entière, pas seulement ses points —
+    // sauf palette ouverte par-dessus : Échap la referme, elle, et la pose est gardée.
     if (this.graphic) {
-      this.cancelSymbolGraphic()
+      if (!this.graphicPaused) this.cancelSymbolGraphic()
       return true
     }
     if (this.live) {
@@ -1628,7 +1640,10 @@ export class DrawLayer implements Layer {
     // créait une forme `symbol` sans clé de catalogue.
     if (this.tool === 'symbol') {
       if (!this.graphic) return false
-      return latLng ? this.handleGraphic(this.graphic, phase, latLng, e.detail) : true
+      // Palette rouverte pendant la pose : le clic carte qui la referme ne pose pas de point
+      // (et ne valide rien par surprise près du dernier ou du premier point).
+      if (this.graphicPaused || !latLng) return true
+      return this.handleGraphic(this.graphic, phase, latLng, e.detail)
     }
     if (!latLng) return true
     if (this.tool === 'erase') {
@@ -1693,7 +1708,8 @@ export class DrawLayer implements Layer {
       return
     }
     if (this.graphic) {
-      this.finishSymbolGraphic()
+      // Entrée sur un bouton de la palette ouverte n'est pas une validation de la pose.
+      if (!this.graphicPaused) this.finishSymbolGraphic()
       return
     }
     if (!this.live) return

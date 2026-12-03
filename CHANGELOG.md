@@ -21,7 +21,7 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
   - `useDrawing().symbols` : `graphic`, `startGraphic(key)`, `finishGraphic()`,
     `cancelGraphic()`, `setGraphicTitle(title)` ; `count` compte aussi les graphiques.
   - Core `DrawLayer` : `startSymbolGraphic(spec)`, `finishSymbolGraphic()`,
-    `cancelSymbolGraphic()`, `symbolGraphicState()`, `setSymbolGraphicTitle()`,
+    `cancelSymbolGraphic()`, `symbolGraphicState()`, `setSymbolGraphicTitle()`, `setSymbolGraphicPaused()`,
     `onSymbolGraphicChange`, `setSymbolLabel()`, `symbolCount()`. Types exportés
     `SymbolGraphicSpec`, `SymbolGraphicState`.
   - Config `interaction.symbols.graphic` (`width: 3`, `fillOpacity: 0.1`).
@@ -51,6 +51,12 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
   dictionnaires.
 
 ### Corrigé
+
+- **Tests : la suite passe sous Node ≥ 25** (`vitest.config.ts`). Node y expose son propre
+  `localStorage` global, `undefined` sans `--localstorage-file`, qui empêchait vitest de poser
+  celui de jsdom : 73 tests du stockage (`catalog/store`, `TemplateRegistry`,
+  `PluginRegistry`) tombaient sur `undefined`. Les workers démarrent désormais avec
+  `--no-experimental-webstorage`, drapeau connu aussi de Node 22.
 
 - **Docs : le registre des plugins officiels annonce la plage `map3d` des plugins 0.1.2**
   (§ 13 de `docs/fr/PLUGINS.md` et `docs/en/PLUGINS.md`, `llms-full.txt`) : `>=0.2.0 <0.8.0`

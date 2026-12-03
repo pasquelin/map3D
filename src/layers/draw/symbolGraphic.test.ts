@@ -203,6 +203,23 @@ describe('DrawLayer — graphiques tactiques multi-points', () => {
     expect(s.style.fillColor).toBe('#2196F3')
   })
 
+  it('suspendue (palette rouverte) : ni clic, ni Entrée, ni Échap ne la touchent', () => {
+    const layer = makeLayer()
+    arm(layer, false)
+    click(layer, A)
+    click(layer, B)
+    layer.setSymbolGraphicPaused(true)
+    expect(click(layer, C)).toBe(true)
+    layer.closeCurrent()
+    expect(layer.escape()).toBe(true)
+    expect(layer.symbolGraphicState()?.points).toBe(2)
+    expect(layer.getShapes()).toEqual([])
+    layer.setSymbolGraphicPaused(false)
+    click(layer, C)
+    layer.closeCurrent()
+    expect(layer.getShapes()[0]!.points).toEqual([A, B, C])
+  })
+
   it('undo retire le graphique posé', () => {
     const layer = makeLayer()
     arm(layer, false)

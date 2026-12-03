@@ -82,6 +82,12 @@ export function useDrawSymbols(
     [coreRef, setTool],
   )
   useYieldsTool(paletteOpen, toolRef, yieldTool)
+  // Palette rouverte par-dessus une pose : la pose est suspendue tant qu'elle est ouverte
+  // (cf. `setSymbolGraphicPaused`).
+  useEffect(() => {
+    coreRef.current?.setSymbolGraphicPaused(paletteOpen)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paletteOpen, coreReady])
   // Le SDK, une fois chargé, le reste : refermer la palette ne doit pas démonter la
   // couche de symboles ni relancer un téléchargement à la réouverture.
   const graphicsWanted = useRef(false)
@@ -191,16 +197,16 @@ export function useDrawSymbols(
         const { symbolCatalog: catalog, affiliation: a, symbolsEnabled: enabled, graphicStyle: st } = graphicCtx.current
         const entry = catalog.entries.find((e) => e.key === key)
         if (!core || !enabled || !entry?.multiPoint) return false
+        const variant = a || undefined
         // Même entrée, même affiliation, déjà en pose (recliquée dans la palette rouverte) : on
         // la garde, ses points avec — recommencer à zéro sur un clic de confirmation serait
         // une perte. Une autre affiliation, elle, recommence la pose avec la nouvelle.
         const current = core.symbolGraphicState()
-        if (current?.key === key && current.variant === (a || undefined)) return true
+        if (current?.key === key && current.variant === variant) return true
         // L'outil `symbol` reçoit les clics ; s'il n'est pas autorisé (`tools`), rien ne
         // s'arme — mieux qu'une barre de pose affichée sur une carte sourde aux clics.
         setTool('symbol')
         if (core.tool !== 'symbol') return false
-        const variant = a || undefined
         // Surface si le catalogue exige au moins trois points : c'est ce qui distingue
         // une zone (AO, NAI) d'une ligne (phase, limite) dans `SymbolEntry`.
         const minPoints = entry.minPoints ?? 2
