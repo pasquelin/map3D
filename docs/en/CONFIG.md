@@ -185,6 +185,8 @@ compile error.
 | `interaction.clusterOpenZoom.max` | Margin added when the burst zoom already exceeds `clustering.maxZoom`. | `0.5` |
 | `interaction.symbols.sizePx` | Screen size (px) of a placed symbol. | `40` |
 | `interaction.symbols.previewSizePx` | Size of the thumbnails in the palette grid. | `34` |
+| `interaction.symbols.graphic.width` | Multi-point tactical graphics: stroke width (screen px). | `3` |
+| `interaction.symbols.graphic.fillOpacity` | Multi-point tactical graphics: fill opacity of an area (0 = outline only). The colour comes from the catalogue (`SymbolEntry.color`), otherwise from the affiliation. | `0.1` |
 | `interaction.shortcuts.controls.north` | Reorients to north and restores the top-down view. | `'n'` |
 | `interaction.shortcuts.controls.zoomIn` | Zoom in one step. | `'+'` |
 | `interaction.shortcuts.controls.zoomOut` | Zoom out one step. | `'-'` |

@@ -588,13 +588,17 @@ entries: [
 Placing a new icon and moving an existing one are **the same gesture** on the same zone
 (`useMapDropZone`): only the origin of the payload differs. The rest goes through
 `useDrawing()`: its `symbols` field exposes `catalog`, `render` (thumbnails), `ready`,
-`affiliation`/`setAffiliation`, `paletteOpen`/`setPaletteOpen` and
-`place(key, at, variant?)`; CRUD, history and GeoJSON are the shapes' own (`addShape`,
+`affiliation`/`setAffiliation`, `paletteOpen`/`setPaletteOpen`,
+`place(key, at, variant?)`, `count` and multi-point placement (`graphic`, `startGraphic`,
+`finishGraphic`, `cancelGraphic`, `setGraphicTitle`); CRUD, history and GeoJSON are the shapes' own (`addShape`,
 `updateShape`, `removeShape`, `undo`/`redo`, `toGeoJSON`…), symbols included.
 
-The catalogue's `multiPoint` entries (tactical graphics: perimeter, axis, area) are
-**ignored on drop**: they are placed by collecting successive points, a mode that is not
-implemented yet.
+The catalogue's `multiPoint` entries (tactical graphics: phase line, perimeter, area) are
+not dropped: a **click** in the palette arms their placement, then each click on the map
+adds a control point — Enter, double-click or “Validate” finish, Escape abandons. The
+result is a `line` shape (or `polygon` when `minPoints ≥ 3`) carrying `symbol`, editable
+by its vertices like any shape, with a label giving the catalogue name — see
+[SYMBOLS.md § 8](SYMBOLS.md#8-multi-point-tactical-graphics).
 
 ### Palette (`<SymbolPaletteButton>`)
 
@@ -618,8 +622,8 @@ variant on display. A badge on the button counts the symbols present on the map.
 
 Usage details: the grab is **immediate** on a thumbnail (`longPressMs: 0` — a palette
 has no click to preserve, unlike a marker whose click opens a sheet); `multiPoint`
-entries are listed but greyed out and non-grabbable, rather than hidden, so the
-catalogue does not look incomplete; and the panel is only mounted while open, so when
+entries are picked with a click (not dragged: a drop only gives one point), which closes
+the palette and starts their placement on the map; and the panel is only mounted while open, so when
 closed it never calls the renderer.
 
 ### Bundled MIL-STD-2525D symbology

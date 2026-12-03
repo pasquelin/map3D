@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { LatLng } from '../../shared'
-import { type DrawLayer as CoreDrawLayer, type DrawTool } from '../../layers/DrawLayer'
+import type { MapConfig } from '../../config/types'
+import { type DrawLayer as CoreDrawLayer, type DrawTool, type SymbolGraphicState } from '../../layers/DrawLayer'
 import { MILSYM_CATALOG, createMilSymRenderer } from '../../symbols/providers/milSym'
 import type { SymbolCatalog, SymbolRenderer } from '../../symbols/types'
 import { useMapDropZone } from './useMapDropZone'
@@ -23,6 +24,7 @@ type DrawSymbolsProps = {
 export function useDrawSymbols(
   symbols: DrawSymbolsProps | undefined,
   cacheMaxEntries: number,
+  graphicStyle: MapConfig['interaction']['symbols']['graphic'],
   coreRef: RefObject<CoreDrawLayer | null>,
   toolRef: RefObject<DrawTool | null>,
   setTool: (t: DrawTool | null) => void,
@@ -37,7 +39,16 @@ export function useDrawSymbols(
   paletteOpen: boolean
   setPaletteOpen: (open: boolean) => void
   symbolShapes: ReturnType<CoreDrawLayer['symbolShapes']>
+  /** Symboles posés, icônes et graphiques multi-points confondus (badge de la barre). */
+  symbolCount: number
   moveSymbol: (id: string, at: LatLng) => void
+  graphic: SymbolGraphicState | null
+  /** À brancher sur `core.onSymbolGraphicChange` (identité stable). */
+  onGraphicChange: (state: SymbolGraphicState | null) => void
+  startGraphic: (key: string) => boolean
+  finishGraphic: () => string | null
+  cancelGraphic: () => void
+  setGraphicTitle: (title: string) => void
 } {
   const symbolsEnabled = symbols?.enabled ?? true
   const symbolCatalog = symbols?.catalog ?? MILSYM_CATALOG
@@ -55,10 +66,28 @@ export function useDrawSymbols(
   // chargement de la symbologie.
   const [paletteOpen, setPaletteOpen] = useState(false)
 
+  // Pose multi-points en cours : reflet de l'état du core, notifié par lui (cf. `onGraphicChange`).
+  const [graphic, setGraphic] = useState<SymbolGraphicState | null>(null)
+
   // Même exclusivité que la loupe : ouvrir la palette abandonne l'outil de tracé.
   // On ne dessine pas un rectangle en posant un symbole, et deux boutons allumés
-  // dans la barre ne diraient plus lequel des deux reçoit le prochain geste.
-  useYieldsTool(paletteOpen, toolRef, setTool)
+  // dans la barre ne diraient plus lequel des deux reçoit le prochain geste. Sauf pendant
+  // une pose multi-points : rouvrir la palette pour la consulter n'a pas à jeter les points
+  // déjà posés. La pose est lue dans le core À L'OUVERTURE et non mise dans la condition :
+  // sa fin, palette encore ouverte, relâcherait sinon l'outil que l'utilisateur vient de prendre.
+  const yieldTool = useCallback(
+    (t: DrawTool | null) => {
+      if (!coreRef.current?.symbolGraphicState()) setTool(t)
+    },
+    [coreRef, setTool],
+  )
+  useYieldsTool(paletteOpen, toolRef, yieldTool)
+  // Palette rouverte par-dessus une pose : la pose est suspendue tant qu'elle est ouverte
+  // (cf. `setSymbolGraphicPaused`).
+  useEffect(() => {
+    coreRef.current?.setSymbolGraphicPaused(paletteOpen)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paletteOpen, coreReady])
   // Le SDK, une fois chargé, le reste : refermer la palette ne doit pas démonter la
   // couche de symboles ni relancer un téléchargement à la réouverture.
   const graphicsWanted = useRef(false)
@@ -71,6 +100,8 @@ export function useDrawSymbols(
   const symbolsVersion = coreRef.current?.symbolsVersion() ?? ''
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const symbolShapes = useMemo(() => coreRef.current?.symbolShapes() ?? [], [symbolsVersion])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const symbolCount = useMemo(() => coreRef.current?.symbolCount() ?? 0, [symbolsVersion])
 
   // Callback STABLE : `<SymbolMarkers>` le transmet à `onReposition`, qui est dans les
   // deps du `useMemo` des portails. En flèche inline, chaque frame d'un tracé en cours
@@ -148,7 +179,64 @@ export function useDrawSymbols(
     },
   })
 
+  // ── Graphiques tactiques multi-points ──
+  // L'état vit dans le core (le tracé en cours) ; React n'en garde que le reflet notifié,
+  // qui pilote la barre de pose. Entrée et Échap passent par le core sans nous : seule
+  // cette notification dit à coup sûr que la pose est finie. Elle est branchée par
+  // `<DrawLayer>` À LA CRÉATION du core (`onGraphicChange`), comme ses autres callbacks :
+  // un core recréé (moteur ou overlay changés) la reçoit sans dépendre d'un effet ici.
+
+  // Lue au moment du clic (latest ref) : le catalogue, l'affiliation et le style courants,
+  // sans recomposer les actions — elles restent d'identité stable pour la palette.
+  const graphicCtx = useRef({ symbolCatalog, affiliation, symbolsEnabled, graphicStyle })
+  graphicCtx.current = { symbolCatalog, affiliation, symbolsEnabled, graphicStyle }
+  const graphicActions = useMemo(
+    () => ({
+      startGraphic: (key: string): boolean => {
+        const core = coreRef.current
+        const { symbolCatalog: catalog, affiliation: a, symbolsEnabled: enabled, graphicStyle: st } = graphicCtx.current
+        const entry = catalog.entries.find((e) => e.key === key)
+        if (!core || !enabled || !entry?.multiPoint) return false
+        const variant = a || undefined
+        // Même entrée, même affiliation, déjà en pose (recliquée dans la palette rouverte) : on
+        // la garde, ses points avec — recommencer à zéro sur un clic de confirmation serait
+        // une perte. Une autre affiliation, elle, recommence la pose avec la nouvelle.
+        const current = core.symbolGraphicState()
+        if (current?.key === key && current.variant === variant) return true
+        // L'outil `symbol` reçoit les clics ; s'il n'est pas autorisé (`tools`), rien ne
+        // s'arme — mieux qu'une barre de pose affichée sur une carte sourde aux clics.
+        setTool('symbol')
+        if (core.tool !== 'symbol') return false
+        // Surface si le catalogue exige au moins trois points : c'est ce qui distingue
+        // une zone (AO, NAI) d'une ligne (phase, limite) dans `SymbolEntry`.
+        const minPoints = entry.minPoints ?? 2
+        const closed = minPoints >= 3
+        core.startSymbolGraphic({
+          key,
+          variant,
+          closed,
+          minPoints,
+          style: {
+            color: entry.color ?? (variant ? catalog.variantColors?.[variant] : undefined),
+            width: st.width,
+            fillOpacity: closed ? st.fillOpacity : 0,
+          },
+        })
+        return true
+      },
+      finishGraphic: () => coreRef.current?.finishSymbolGraphic() ?? null,
+      cancelGraphic: () => coreRef.current?.cancelSymbolGraphic(),
+      setGraphicTitle: (title: string) => coreRef.current?.setSymbolGraphicTitle(title),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [setTool],
+  )
+
   return {
+    ...graphicActions,
+    graphic,
+    onGraphicChange: setGraphic,
+    symbolCount,
     symbolsEnabled,
     symbolCatalog,
     renderer,

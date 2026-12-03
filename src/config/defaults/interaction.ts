@@ -31,7 +31,7 @@ export const interactionDefaults: InteractionConfig = {
   tooltip: { flipBelowPx: 76, clampMarginPx: 78, offsetBelowPx: 18, offsetAbovePx: 14 },
   spiderfy: { pairRadiusRatio: 0.1, minRingRatio: 1.15, gapPx: 8, zoomEpsilon: 0.05 },
   clusterOpenZoom: { expansion: 0.3, max: 0.5 },
-  symbols: { sizePx: 40, previewSizePx: 34 },
+  symbols: { sizePx: 40, previewSizePx: 34, graphic: { width: 3, fillOpacity: 0.1 } },
   // ⚠️ Nouveaux : les touches vivaient dans deux tables `DEFAULT_SHORTCUTS` et,
   // pour les combinaisons, dans la cascade de `keydown` elle-même. Valeurs
   // reprises à l'identique.

@@ -70,7 +70,12 @@ Generated from `src/labels/defaultLabels.ts` and `src/labels/types.ts`.
 | `symbols.dragHint` | Usage hint displayed at the top of the panel. | `'Glissez une icône sur la carte pour la poser'` |
 | `symbols.noMatch` | The search matches no catalogue entry. | `'Aucun symbole ne correspond'` |
 | `symbols.affiliation` | Title of the affiliation selection section. | `'Affiliation'` |
-| `symbols.multiPointHint` | Multi-point graphic: placed by successive clicks, not by dropping. | `'Tracé multi-points — bientôt disponible'` |
+| `symbols.multiPointHint` | Tooltip of a multi-point graphic in the palette: it is placed with a click, not dragged. | `'Cliquez, puis tracez point par point sur la carte'` |
+| `symbols.graphicInstructions` | Multi-point placement bar: the gestures (click, Enter, double-click, Escape). | `'Clic : ajouter un point · Entrée ou double-clic : valider · Échap : annuler'` |
+| `symbols.graphicProgress` | Multi-point placement bar: progress — `{count}` points placed, `{min}` required. | `'{count} point(s) posé(s) — minimum {min}'` |
+| `symbols.graphicTitle` | Multi-point placement bar: field for the shape's name (comment). | `'Nom ou commentaire (facultatif)'` |
+| `symbols.graphicFinish` | Multi-point placement bar: validate button. | `'Valider'` |
+| `symbols.graphicCancel` | Multi-point placement bar: abandon button. | `'Annuler'` |
 | `symbols.delete` | “Delete” entry in the context menu of a symbol placed on the map. | `'Supprimer'` |
 | `symbols.categories.installations` | Label per catalogue category (catalogue key → displayed text). | `'Installations'` |
 | `symbols.categories.units` | Label per catalogue category (catalogue key → displayed text). | `'Unités'` |
@@ -646,7 +651,12 @@ export const labels: MapLabels = {
     dragHint: 'Glissez une icône sur la carte pour la poser',
     noMatch: 'Aucun symbole ne correspond',
     affiliation: 'Affiliation',
-    multiPointHint: 'Tracé multi-points — bientôt disponible',
+    multiPointHint: 'Cliquez, puis tracez point par point sur la carte',
+    graphicInstructions: 'Clic : ajouter un point · Entrée ou double-clic : valider · Échap : annuler',
+    graphicProgress: '{count} point(s) posé(s) — minimum {min}',
+    graphicTitle: 'Nom ou commentaire (facultatif)',
+    graphicFinish: 'Valider',
+    graphicCancel: 'Annuler',
     delete: 'Supprimer',
     categories: {
       installations: 'Installations',
