@@ -750,13 +750,17 @@ entries: [
 Placing a new icon and moving an existing one are **the same gesture** on the same zone
 (`useMapDropZone`): only the origin of the payload differs. The rest goes through
 `useDrawing()`: its `symbols` field exposes `catalog`, `render` (thumbnails), `ready`,
-`affiliation`/`setAffiliation`, `paletteOpen`/`setPaletteOpen` and
-`place(key, at, variant?)`; CRUD, history and GeoJSON are the shapes' own (`addShape`,
+`affiliation`/`setAffiliation`, `paletteOpen`/`setPaletteOpen`,
+`place(key, at, variant?)`, `count` and multi-point placement (`graphic`, `startGraphic`,
+`finishGraphic`, `cancelGraphic`, `setGraphicTitle`); CRUD, history and GeoJSON are the shapes' own (`addShape`,
 `updateShape`, `removeShape`, `undo`/`redo`, `toGeoJSON`…), symbols included.
 
-The catalogue's `multiPoint` entries (tactical graphics: perimeter, axis, area) are
-**ignored on drop**: they are placed by collecting successive points, a mode that is not
-implemented yet.
+The catalogue's `multiPoint` entries (tactical graphics: phase line, perimeter, area) are
+not dropped: a **click** in the palette arms their placement, then each click on the map
+adds a control point — Enter, double-click or “Validate” finish, Escape abandons. The
+result is a `line` shape (or `polygon` when `minPoints ≥ 3`) carrying `symbol`, editable
+by its vertices like any shape, with a label giving the catalogue name — see
+[SYMBOLS.md § 8](SYMBOLS.md#8-multi-point-tactical-graphics).
 
 ### Palette (`<SymbolPaletteButton>`)
 
@@ -780,8 +784,8 @@ variant on display. A badge on the button counts the symbols present on the map.
 
 Usage details: the grab is **immediate** on a thumbnail (`longPressMs: 0` — a palette
 has no click to preserve, unlike a marker whose click opens a sheet); `multiPoint`
-entries are listed but greyed out and non-grabbable, rather than hidden, so the
-catalogue does not look incomplete; and the panel is only mounted while open, so when
+entries are picked with a click (not dragged: a drop only gives one point), which closes
+the palette and starts their placement on the map; and the panel is only mounted while open, so when
 closed it never calls the renderer.
 
 ### Bundled MIL-STD-2525D symbology
@@ -3796,8 +3800,8 @@ type SymbolEntry = {
   category: string       // grouping bucket in the palette (free-form string)
   description?: string
   keywords?: string[]    // extra terms for the palette's search
-  multiPoint?: boolean   // tactical graphic (perimeter, axis, area)
-  minPoints?: number
+  multiPoint?: boolean   // tactical graphic (perimeter, axis, area) — drawn point by point (§ 8)
+  minPoints?: number     // multi-point: ≥ 3 = closed area, otherwise a line
   color?: string
   minZoom?: number       // appearance threshold of the PLACED symbol (see § 6)
   tags?: string[]        // default ['symbol', category]
@@ -3925,9 +3929,9 @@ Usage details, and why:
   name on hover): a MIL-STD pictogram alone does not say what it is.
 - The grab is **immediate** on a thumbnail (`longPressMs: 0`) — a palette has no click
   to preserve, unlike a marker whose click opens a sheet.
-- `multiPoint` entries are **listed but greyed out** rather than hidden, so the
-  catalogue does not look incomplete. They are **ignored on drop**: they are placed by
-  collecting successive points, a mode that is not implemented yet.
+- `multiPoint` entries (tactical graphics) are **picked with a click**, not dragged: a
+  drop only gives one point. The click closes the palette and starts placing the graphic
+  on the map, point by point — see [§ 8](#8-multi-point-tactical-graphics).
 - The panel is only mounted while open: closed, it never calls the renderer.
 
 A grabbed thumbnail is a payload of the generic drag-and-drop (`engine.drag`, see
@@ -3958,6 +3962,12 @@ symbols.setAffiliation(v)
 symbols.paletteOpen          // published by the button, never read back by it
 symbols.setPaletteOpen(open)
 symbols.place(key, at, variant?)   // places a symbol → id, or null
+symbols.count                // placed symbols, icons AND multi-point graphics
+symbols.graphic              // multi-point placement in progress, or null (§ 8)
+symbols.startGraphic(key)    // arms the placement of a `multiPoint` entry → boolean
+symbols.finishGraphic()      // validates → id of the shape, or null if points are missing
+symbols.cancelGraphic()
+symbols.setGraphicTitle(t)   // name (comment) placed with the graphic
 ```
 
 The rest is the shapes' CRUD: `addShape`, `updateShape`, `removeShape`, `undo`/`redo`,
@@ -4023,6 +4033,67 @@ symbols.place('hospital', { lat, lng })
 
 **Receive a drop elsewhere on the map** — `useMapDropZone({ accept, onDrop })`, which
 yields the targeted lat/lng via ellipsoid raycast (accurate in a tilted view as in 2D).
+
+---
+
+---
+
+## 8. Multi-point tactical graphics
+
+The catalogue's `multiPoint` entries — phase line, limit of advance, boundary, area of
+operations, objective… — are not dropped: they are **drawn point by point**.
+
+1. In the palette, a **click** on the entry closes the panel and arms the placement (the
+   `symbol` tool takes the clicks).
+2. Each click on the map adds a **control point**; a rubber-band segment follows the cursor.
+3. **Enter**, a **double-click** (or a click on the last point), or **Validate** in the
+   placement bar finish it — as soon as the catalogue's `minPoints` is reached. An area
+   also closes with a click on its first point (magnet, like the polygon).
+4. **Escape** or **Cancel** abandons it: nothing is created. Switching tools validates a
+   complete graphic and abandons an incomplete one.
+
+During placement, a **bar** (mounted by `<DrawLayer>`, nothing to wire) shows the entry,
+the points placed against the required minimum, an optional **name/comment** field, and
+the Validate / Cancel buttons. Its texts live in `labels.symbols` (`graphicProgress`,
+`graphicInstructions`, `graphicTitle`, `graphicFinish`, `graphicCancel`).
+
+**What gets created** is an ordinary drawing shape carrying `symbol: { key, variant }`:
+
+| Entry | Shape |
+|---|---|
+| `minPoints < 3` (lines) | `kind: 'line'`, open, N points |
+| `minPoints ≥ 3` (areas) | `kind: 'polygon'`, closed, filled |
+
+It therefore inherits **everything** from the shapes: vertex handles to move each
+control point, move/rotation of the whole, `Delete`, eraser, undo/redo, `toGeoJSON` /
+`fromGeoJSON` (with `symbol` preserved), per-shape events. Tags: `['symbol', <key>]`, and
+`config.erase.targets.symbol` governs them like icons.
+
+Style: colour of the entry (`SymbolEntry.color`), otherwise of the affiliation, otherwise
+of the tool; width and fill come from `config.interaction.symbols.graphic`
+(`width: 3`, `fillOpacity: 0.1`). A **label** placed at the centre of the area (middle
+of the line) gives the translated catalogue name, then the shape's `title` (the comment
+entered at placement), with a chip in the stroke colour.
+
+```tsx
+const { symbols } = useDrawing()
+// From your own UI rather than the palette:
+symbols.startGraphic('phaseLine')
+```
+
+```tsx
+<Map
+  draw={{
+    onShapeAdd: (s) => {
+      if (s.symbol && s.kind !== 'symbol') saveGraphic(s.symbol.key, s.points, s.title)
+    },
+  }}
+/>
+```
+
+> The geometry is drawn by map3d (line or area in the catalogue's colour): the MIL-STD
+> **decorations** computed by the SDK for some graphics (text modifiers, ticks) are not
+> drawn. The SIDC and affiliation are preserved (`symbol.key` + `symbol.variant`).
 
 ---
 
@@ -8842,6 +8913,8 @@ compile error.
 | `interaction.clusterOpenZoom.max` | Margin added when the burst zoom already exceeds `clustering.maxZoom`. | `0.5` |
 | `interaction.symbols.sizePx` | Screen size (px) of a placed symbol. | `40` |
 | `interaction.symbols.previewSizePx` | Size of the thumbnails in the palette grid. | `34` |
+| `interaction.symbols.graphic.width` | Multi-point tactical graphics: stroke width (screen px). | `3` |
+| `interaction.symbols.graphic.fillOpacity` | Multi-point tactical graphics: fill opacity of an area (0 = outline only). The colour comes from the catalogue (`SymbolEntry.color`), otherwise from the affiliation. | `0.1` |
 | `interaction.shortcuts.controls.north` | Reorients to north and restores the top-down view. | `'n'` |
 | `interaction.shortcuts.controls.zoomIn` | Zoom in one step. | `'+'` |
 | `interaction.shortcuts.controls.zoomOut` | Zoom out one step. | `'-'` |
@@ -9608,7 +9681,12 @@ Generated from `src/labels/defaultLabels.ts` and `src/labels/types.ts`.
 | `symbols.dragHint` | Usage hint displayed at the top of the panel. | `'Glissez une icône sur la carte pour la poser'` |
 | `symbols.noMatch` | The search matches no catalogue entry. | `'Aucun symbole ne correspond'` |
 | `symbols.affiliation` | Title of the affiliation selection section. | `'Affiliation'` |
-| `symbols.multiPointHint` | Multi-point graphic: placed by successive clicks, not by dropping. | `'Tracé multi-points — bientôt disponible'` |
+| `symbols.multiPointHint` | Tooltip of a multi-point graphic in the palette: it is placed with a click, not dragged. | `'Cliquez, puis tracez point par point sur la carte'` |
+| `symbols.graphicInstructions` | Multi-point placement bar: the gestures (click, Enter, double-click, Escape). | `'Clic : ajouter un point · Entrée ou double-clic : valider · Échap : annuler'` |
+| `symbols.graphicProgress` | Multi-point placement bar: progress — `{count}` points placed, `{min}` required. | `'{count} point(s) posé(s) — minimum {min}'` |
+| `symbols.graphicTitle` | Multi-point placement bar: field for the shape's name (comment). | `'Nom ou commentaire (facultatif)'` |
+| `symbols.graphicFinish` | Multi-point placement bar: validate button. | `'Valider'` |
+| `symbols.graphicCancel` | Multi-point placement bar: abandon button. | `'Annuler'` |
 | `symbols.delete` | “Delete” entry in the context menu of a symbol placed on the map. | `'Supprimer'` |
 | `symbols.categories.installations` | Label per catalogue category (catalogue key → displayed text). | `'Installations'` |
 | `symbols.categories.units` | Label per catalogue category (catalogue key → displayed text). | `'Unités'` |
@@ -10184,7 +10262,12 @@ export const labels: MapLabels = {
     dragHint: 'Glissez une icône sur la carte pour la poser',
     noMatch: 'Aucun symbole ne correspond',
     affiliation: 'Affiliation',
-    multiPointHint: 'Tracé multi-points — bientôt disponible',
+    multiPointHint: 'Cliquez, puis tracez point par point sur la carte',
+    graphicInstructions: 'Clic : ajouter un point · Entrée ou double-clic : valider · Échap : annuler',
+    graphicProgress: '{count} point(s) posé(s) — minimum {min}',
+    graphicTitle: 'Nom ou commentaire (facultatif)',
+    graphicFinish: 'Valider',
+    graphicCancel: 'Annuler',
     delete: 'Supprimer',
     categories: {
       installations: 'Installations',

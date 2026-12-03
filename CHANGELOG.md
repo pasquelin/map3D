@@ -6,7 +6,39 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+### Ajouté
+
+- **Graphiques tactiques multi-points** (lignes de phase, limites, périmètres, zones
+  d'intervention, objectifs… — les entrées `multiPoint` du catalogue, 11 dans
+  `MILSYM_CATALOG`). Ils ne sont plus « bientôt disponibles » : un **clic** dans la palette
+  arme la pose, chaque clic sur la carte ajoute un point de contrôle, Entrée / double-clic /
+  « Valider » terminent dès que `minPoints` est atteint, Échap / « Annuler » abandonnent.
+  Une barre de pose (montée par `<DrawLayer>`) affiche l'avancement et un champ nom /
+  commentaire. Le résultat est une forme `line` (ou `polygon` fermée et remplie si
+  `minPoints ≥ 3`) porteuse de `symbol: { key, variant }` : édition par sommets,
+  déplacement, `Suppr`, gomme, undo/redo, GeoJSON et events par forme viennent des formes.
+  Étiquette au centre (nom traduit du catalogue + `title`). Cf. `docs/*/SYMBOLS.md § 8`.
+  - `useDrawing().symbols` : `graphic`, `startGraphic(key)`, `finishGraphic()`,
+    `cancelGraphic()`, `setGraphicTitle(title)` ; `count` compte aussi les graphiques.
+  - Core `DrawLayer` : `startSymbolGraphic(spec)`, `finishSymbolGraphic()`,
+    `cancelSymbolGraphic()`, `symbolGraphicState()`, `setSymbolGraphicTitle()`,
+    `onSymbolGraphicChange`, `setSymbolLabel()`, `symbolCount()`. Types exportés
+    `SymbolGraphicSpec`, `SymbolGraphicState`.
+  - Config `interaction.symbols.graphic` (`width: 3`, `fillOpacity: 0.1`).
+  - Libellés `symbols.graphicInstructions`, `graphicProgress`, `graphicTitle`,
+    `graphicFinish`, `graphicCancel`.
+
 ### Modifié
+
+- **`labels.symbols.multiPointHint`** ne dit plus « bientôt disponible » mais la consigne
+  de pose (`'Cliquez, puis tracez point par point sur la carte'`). Une application qui
+  l'avait surchargé garde son texte.
+- **Une forme porteuse de `symbol` est un symbole, quel que soit son `kind`** : tags par
+  défaut `['symbol', <clé>]` et cible de gomme `config.erase.targets.symbol` (auparavant
+  réservés à `kind: 'symbol'`).
+- **Outil `symbol` sans pose armée** (touche `Y` seule) : il ne capte plus les clics de la
+  carte et se relâche aussitôt. Il traçait auparavant une forme `kind: 'symbol'` sans clé
+  de catalogue.
 
 - **Vitrine : la carte « 3D photoréaliste, 2D à plat » suit la 0.7.0** (`caps.tilesText`,
   `site/i18n/`, 15 langues) : elle cite les deux voies vers les tuiles photoréalistes — Google

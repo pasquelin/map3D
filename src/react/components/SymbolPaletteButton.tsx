@@ -25,7 +25,9 @@ export const SYMBOL_DRAG_TYPE = 'm3d-symbol'
  * `labels.symbols` — donc traduisibles via `<MapProvider labels>`.
  *
  * Une vignette se **glisse sur la carte** : le dépôt crée une forme `kind: 'symbol'`,
- * éditable comme un rectangle (déplacement, rotation, poignées).
+ * éditable comme un rectangle (déplacement, rotation, poignées). Un graphique tactique
+ * **multi-points** (entrée `multiPoint`) se choisit au **clic** : la palette se ferme et
+ * la pose commence sur la carte, point par point (cf. `symbols.startGraphic`).
  */
 export function SymbolPaletteButton({ position = 'left' }: { position?: 'left' | 'right' }) {
   const labels = useLabels()
@@ -69,13 +71,13 @@ export function SymbolPaletteButton({ position = 'left' }: { position?: 'left' |
       badge={symbols.count > 0 ? <span className="m3d-tag-badge">{symbols.count}</span> : undefined}
       onOpenChange={onOpenChange}
     >
-      {() => <SymbolPanel />}
+      {(close) => <SymbolPanel close={close} />}
     </Dropdown>
   )
 }
 
 /** Contenu du panneau — monté uniquement ouvert (aucun rendu de vignette fermé). */
-function SymbolPanel() {
+function SymbolPanel({ close }: { close: () => void }) {
   const labels = useLabels()
   const readable = useTheme().colors.readable
   const previewSize = useConfig().interaction.symbols.previewSizePx
@@ -85,8 +87,6 @@ function SymbolPanel() {
   // `normalizeSearch` et non un `toLowerCase` : « etat-major » doit trouver
   // « État-major », comme la recherche de la carte.
   const q = normalizeSearch(query)
-  // Les entrées multi-points sont listées mais non saisissables (leur mode de pose
-  // n'existe pas encore) : les masquer ferait croire à un catalogue incomplet.
   const groups = useMemo(() => {
     const matching = q
       ? symbols.catalog.entries.filter((e) => {
@@ -142,6 +142,15 @@ function SymbolPanel() {
   }, [symbols.catalog, labels])
   // Variantes DÉCLARÉES PAR LE CATALOGUE (un catalogue sans variantes n'affiche pas
   // de sélecteur) ; leurs libellés viennent des labels, donc traduisibles.
+  // Choix d'un graphique multi-points : la palette se ferme pour libérer la carte, où
+  // la pose commence. Stable tant que le contexte d'actions l'est (vignettes `memo`).
+  const startGraphic = symbols.startGraphic
+  const pickGraphic = useCallback(
+    (key: string) => {
+      if (startGraphic(key)) close()
+    },
+    [startGraphic, close],
+  )
   const variantColors = symbols.catalog.variantColors
   const affiliations = variantColors ? Object.keys(variantColors) : []
 
@@ -206,6 +215,7 @@ function SymbolPanel() {
                   svg={vignettes.get(entry.key)}
                   hint={labels.symbols.multiPointHint}
                   text={textes.get(entry.key)!}
+                  onPick={pickGraphic}
                 />
               ))}
             </div>
@@ -221,45 +231,55 @@ function SymbolPanel() {
  * Vignette saisissable. `longPressMs: 0` : une palette n'a pas de clic à préserver,
  * la prise doit être immédiate — contrairement à une forme de la carte, dont le clic
  * sélectionne et qui exige donc un appui maintenu.
+ *
+ * Une entrée **multi-points** ne se glisse pas (un dépôt ne donne qu'un point) : elle
+ * se choisit au clic, ce qui arme sa pose point par point sur la carte (`onPick`).
  */
 const PaletteItem = memo(function PaletteItem({
   entry,
   svg,
   hint,
   text,
+  onPick,
 }: {
   entry: SymbolEntry
   /** Textes résolus (traduction de la locale, ou ceux du catalogue). */
   text: { label: string; description?: string }
   svg?: string
   hint: string
+  /** Choix d'une entrée multi-points (clic ou Entrée). */
+  onPick: (key: string) => void
 }) {
-  const disabled = entry.multiPoint === true
+  const multi = entry.multiPoint === true
   const previewSize = useConfig().interaction.symbols.previewSizePx
 
   const drag = useDraggable({
     payload: { type: SYMBOL_DRAG_TYPE, id: entry.key, data: { key: entry.key } },
     longPressMs: 0,
-    disabled,
+    disabled: multi,
     ghost: svg ? <SymbolGlyph svg={svg} size={previewSize + 6} /> : undefined,
     ghostClassName: 'm3d-symghost',
   })
 
   return (
     <div
-      onPointerDown={disabled ? undefined : drag.onPointerDown}
+      onPointerDown={multi ? undefined : drag.onPointerDown}
+      onClick={multi ? () => onPick(entry.key) : undefined}
+      onKeyDown={multi ? (e) => (e.key === 'Enter' || e.key === ' ') && onPick(entry.key) : undefined}
+      role={multi ? 'button' : undefined}
+      tabIndex={multi ? 0 : undefined}
       // `drag.className` porte `touch-action:none` : l'omettre laisserait le geste de
       // saisie partir en scroll du panneau sur écran tactile, rendant les vignettes
       // impossibles à glisser. Composé explicitement — un spread serait écrasé par
       // le `className` qui suit.
-      className={[disabled ? 'm3d-symitem m3d-disabled' : 'm3d-symitem', disabled ? '' : drag.className]
-        .filter(Boolean)
-        .join(' ')}
+      className={
+        multi ? 'm3d-symitem m3d-symitem-pick' : drag.className ? `m3d-symitem ${drag.className}` : 'm3d-symitem'
+      }
       // La description complète reste dans le `title` : le libellé sous l'image est
-      // tronqué à deux lignes, le survol donne le texte entier (et la consigne si désactivé).
-      title={disabled ? `${text.label} — ${hint}` : (text.description ?? text.label)}
+      // tronqué à deux lignes, le survol donne le texte entier (et la consigne de pose
+      // pour un graphique multi-points).
+      title={multi ? `${text.label} — ${hint}` : (text.description ?? text.label)}
       aria-label={text.label}
-      aria-disabled={disabled || undefined}
     >
       {svg ? (
         <SymbolGlyph svg={svg} size={previewSize} />

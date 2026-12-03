@@ -182,6 +182,8 @@ partiel est une erreur de compilation.
 | `interaction.clusterOpenZoom.max` | Marge ajoutée quand le zoom d'éclatement dépasse déjà `clustering.maxZoom`. | `0.5` |
 | `interaction.symbols.sizePx` | Taille écran (px) d'un symbole posé. | `40` |
 | `interaction.symbols.previewSizePx` | Taille des vignettes de la grille de la palette. | `34` |
+| `interaction.symbols.graphic.width` | Graphiques tactiques multi-points : épaisseur du trait (px écran). | `3` |
+| `interaction.symbols.graphic.fillOpacity` | Graphiques tactiques multi-points : opacité du remplissage d'une surface (0 = contour seul). La couleur vient du catalogue (`SymbolEntry.color`), sinon de l'affiliation. | `0.1` |
 | `interaction.shortcuts.controls.north` | Réoriente au nord et remet la vue du dessus. | `'n'` |
 | `interaction.shortcuts.controls.zoomIn` | Zoom avant d'un cran. | `'+'` |
 | `interaction.shortcuts.controls.zoomOut` | Zoom arrière d'un cran. | `'-'` |

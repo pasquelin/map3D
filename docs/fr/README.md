@@ -414,9 +414,9 @@ entries: [
 ]
 ```
 
-Poser une icône neuve et déplacer une icône existante sont **le même geste** sur la même zone (`useMapDropZone`) : seule la provenance de la charge diffère. Le reste passe par `useDrawing()` : son champ `symbols` expose `catalog`, `render` (vignettes), `ready`, `affiliation`/`setAffiliation`, `paletteOpen`/`setPaletteOpen` et `place(key, at, variant?)` ; le CRUD, l'historique et le GeoJSON sont ceux des formes (`addShape`, `updateShape`, `removeShape`, `undo`/`redo`, `toGeoJSON`…), symboles compris.
+Poser une icône neuve et déplacer une icône existante sont **le même geste** sur la même zone (`useMapDropZone`) : seule la provenance de la charge diffère. Le reste passe par `useDrawing()` : son champ `symbols` expose `catalog`, `render` (vignettes), `ready`, `affiliation`/`setAffiliation`, `paletteOpen`/`setPaletteOpen`, `place(key, at, variant?)`, `count` et la pose multi-points (`graphic`, `startGraphic`, `finishGraphic`, `cancelGraphic`, `setGraphicTitle`) ; le CRUD, l'historique et le GeoJSON sont ceux des formes (`addShape`, `updateShape`, `removeShape`, `undo`/`redo`, `toGeoJSON`…), symboles compris.
 
-Les entrées `multiPoint` du catalogue (graphiques tactiques : périmètre, axe, zone) sont **ignorées au dépôt** : elles se posent par collecte de points successifs, mode qui n'est pas encore implémenté.
+Les entrées `multiPoint` du catalogue (graphiques tactiques : ligne de phase, périmètre, zone) ne se déposent pas : un **clic** dans la palette arme leur pose, puis chaque clic sur la carte ajoute un point de contrôle — Entrée, double-clic ou « Valider » terminent, Échap abandonne. Le résultat est une forme `line` (ou `polygon` si `minPoints ≥ 3`) porteuse de `symbol`, éditable par sommets comme toute forme, avec une étiquette au nom du catalogue — cf. [SYMBOLS.md § 8](SYMBOLS.md#8-graphiques-tactiques-multi-points).
 
 ### Palette (`<SymbolPaletteButton>`)
 
@@ -432,7 +432,7 @@ Le catalogue, l'affiliation et les libellés viennent du contexte de `<DrawLayer
 
 Le panneau reprend le langage visuel de « Couches » (recherche, compteurs, panneau ancré du côté opposé à la barre, fermeture au clic extérieur ou Échap) et ajoute une grille par catégorie. Chaque vignette est rendue par le `SymbolRenderer` **dans l'affiliation courante** : changer d'affiliation redessine toute la palette, et le symbole posé hérite de la variante affichée. Un badge sur le bouton compte les symboles présents sur la carte.
 
-Détails d'usage : la prise est **immédiate** sur une vignette (`longPressMs: 0` — une palette n'a pas de clic à préserver, contrairement à un marker dont le clic ouvre une fiche) ; les entrées `multiPoint` sont listées mais grisées et non saisissables, plutôt que masquées, pour ne pas faire croire à un catalogue incomplet ; et le panneau n'est monté qu'ouvert, donc fermé il n'appelle pas le renderer.
+Détails d'usage : la prise est **immédiate** sur une vignette (`longPressMs: 0` — une palette n'a pas de clic à préserver, contrairement à un marker dont le clic ouvre une fiche) ; les entrées `multiPoint` se choisissent au clic (pas au glisser : un dépôt ne donne qu'un point), ce qui ferme la palette et lance leur pose sur la carte ; et le panneau n'est monté qu'ouvert, donc fermé il n'appelle pas le renderer.
 
 ### Symbologie MIL-STD-2525D fournie
 

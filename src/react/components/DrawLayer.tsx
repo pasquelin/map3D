@@ -37,6 +37,8 @@ import { UiIcon } from './UiIcon'
 import { mdiTrashCanOutline } from '@mdi/js'
 import { usePedestrian } from '../hooks/usePedestrian'
 import { SymbolMarkers, type SymbolMarkersProps, type PlacedSymbolShape } from './SymbolMarkers'
+import { SymbolGraphicBar } from './SymbolGraphicBar'
+import { symbolText } from '../../labels/mergeLabels'
 import type { SymbolCatalog, SymbolRenderer, SymbolRenderOptions } from '../../symbols/types'
 import { DEFAULT_DRAW_PRESETS, type DrawPresets } from './drawPresets'
 import { useMergedByContent } from '../hooks/useMergedByContent'
@@ -607,8 +609,39 @@ export function DrawLayer(props: DrawLayerProps) {
     paletteOpen,
     setPaletteOpen,
     symbolShapes,
+    symbolCount,
     moveSymbol,
-  } = useDrawSymbols(props.symbols, config.providers.symbols.cacheMaxEntries, coreRef, toolRef, setTool, coreReady)
+    graphic,
+    startGraphic,
+    finishGraphic,
+    cancelGraphic,
+    setGraphicTitle,
+  } = useDrawSymbols(
+    props.symbols,
+    config.providers.symbols.cacheMaxEntries,
+    config.interaction.symbols.graphic,
+    coreRef,
+    toolRef,
+    setTool,
+    coreReady,
+  )
+
+  // L'outil `symbol` n'a de sens que pendant une pose multi-points : la pose finie
+  // (validée, annulée — Entrée/Échap passent par le core), il se relâche. Différé dans un
+  // effet plutôt que dans la notification du core, qui peut partir de `core.setTool`
+  // lui-même (changement d'outil pendant la pose) : y rappeler `setTool` serait réentrant.
+  useEffect(() => {
+    if (tool === 'symbol' && !graphic) setTool(null)
+  }, [tool, graphic, setTool])
+
+  // Nom des étiquettes de graphiques multi-points : libellé TRADUIT du catalogue.
+  useEffect(() => {
+    const byKey = new Map(symbolCatalog.entries.map((e) => [e.key, e]))
+    coreRef.current?.setSymbolLabel((key) => {
+      const entry = byKey.get(key)
+      return entry ? symbolText(labels, entry).label : key
+    })
+  }, [labels, symbolCatalog, coreReady])
 
   // Menu contextuel d'un symbole posé — PARITÉ markers. `props.markerMenu` arrive DÉJÀ
   // lié aux relations par `<MapSurfaces>` (même helper que les markers/loupe/sélection).
@@ -777,9 +810,14 @@ export function DrawLayer(props: DrawLayerProps) {
         paletteOpen,
         setPaletteOpen,
         place: placeSymbol,
-        // Compte des symboles posés → badge du bouton de barre. `symbolShapes` suit la
-        // signature des symboles (pas `rev`), donc ne bouge qu'à une vraie pose/retrait.
-        count: symbolShapes.length,
+        // Compte des symboles posés → badge du bouton de barre. Suit la signature des
+        // symboles (pas `rev`), donc ne bouge qu'à une vraie pose/retrait.
+        count: symbolCount,
+        graphic,
+        startGraphic,
+        finishGraphic,
+        cancelGraphic,
+        setGraphicTitle,
       },
     }),
     [
@@ -813,7 +851,12 @@ export function DrawLayer(props: DrawLayerProps) {
       paletteOpen,
       setPaletteOpen,
       placeSymbol,
-      symbolShapes,
+      symbolCount,
+      graphic,
+      startGraphic,
+      finishGraphic,
+      cancelGraphic,
+      setGraphicTitle,
     ],
   )
 
@@ -839,6 +882,7 @@ export function DrawLayer(props: DrawLayerProps) {
             onErase={eraseSymbol}
           />
         )}
+        {graphic && <SymbolGraphicBar />}
         {props.children}
       </DrawPresetsContext.Provider>
     </DrawingContext.Provider>
