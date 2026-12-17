@@ -10,7 +10,8 @@
   "head": {
     "title": "map3d — cartografia 3D in tempo reale per React",
     "description": "Libreria React di cartografia 3D in tempo reale: globo fotorealistico, marker e cluster in DOM, editor di disegno, dati live guidati dalla vista.",
-    "ogDescription": "Un motore Three.js imperativo che React monta e poi lascia lavorare. Globo fotorealistico, marker DOM, editor di disegno, dati live."
+    "ogDescription": "Un motore Three.js imperativo che React monta e poi lascia lavorare. Globo fotorealistico, marker DOM, editor di disegno, dati live.",
+    "ogImageAlt": "Una mappa 3D del centro di Parigi lungo la Senna, con zone disegnate e marker raggruppati, la barra di disegno a sinistra e i comandi della mappa a destra."
   },
   "nav": {
     "demos": "Demo",

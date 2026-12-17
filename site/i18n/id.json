@@ -10,7 +10,8 @@
   "head": {
     "title": "map3d — kartografi 3D real-time untuk React",
     "description": "Pustaka React untuk kartografi 3D real-time: globe fotorealistis, marker dan cluster DOM, editor gambar, data langsung yang mengikuti viewport.",
-    "ogDescription": "Mesin Three.js imperatif yang dipasang React lalu dibiarkan bekerja. Globe fotorealistis, marker DOM, editor gambar, data langsung."
+    "ogDescription": "Mesin Three.js imperatif yang dipasang React lalu dibiarkan bekerja. Globe fotorealistis, marker DOM, editor gambar, data langsung.",
+    "ogImageAlt": "Peta 3D pusat kota Paris di sepanjang Sungai Seine, dengan zona yang digambar dan penanda berkelompok, bilah gambar di kiri dan kontrol peta di kanan."
   },
   "nav": {
     "demos": "Demo",

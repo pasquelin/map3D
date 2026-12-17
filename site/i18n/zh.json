@@ -10,7 +10,8 @@
   "head": {
     "title": "map3d — 面向 React 的实时三维地图库",
     "description": "面向 React 的实时三维地图库：照片级真实感地球、DOM 标记与聚合、绘图编辑器、随视口加载的实时数据。",
-    "ogDescription": "一个由 React 挂载后便自行运转的命令式 Three.js 引擎。照片级地球、DOM 标记、绘图编辑器、实时数据。"
+    "ogDescription": "一个由 React 挂载后便自行运转的命令式 Three.js 引擎。照片级地球、DOM 标记、绘图编辑器、实时数据。",
+    "ogImageAlt": "塞纳河沿岸巴黎市中心的 3D 地图，带有绘制的区域和聚合的标记，左侧是绘图工具栏，右侧是地图控件。"
   },
   "nav": {
     "demos": "演示",

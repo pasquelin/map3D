@@ -10,7 +10,8 @@
   "head": {
     "title": "map3d — React için gerçek zamanlı 3B haritacılık",
     "description": "React için gerçek zamanlı 3B haritacılık kütüphanesi: fotogerçekçi küre, DOM işaretçileri ve kümeleri, çizim düzenleyici, görünüm alanına bağlı canlı veri.",
-    "ogDescription": "React'in monte ettikten sonra karışmadığı buyurgan bir Three.js motoru. Fotogerçekçi küre, DOM işaretçileri, çizim düzenleyici, canlı veri."
+    "ogDescription": "React'in monte ettikten sonra karışmadığı buyurgan bir Three.js motoru. Fotogerçekçi küre, DOM işaretçileri, çizim düzenleyici, canlı veri.",
+    "ogImageAlt": "Seine boyunca Paris merkezinin 3D haritası: çizilmiş bölgeler ve gruplanmış işaretçiler, solda çizim çubuğu, sağda harita denetimleri."
   },
   "nav": {
     "demos": "Demolar",
