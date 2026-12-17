@@ -109,7 +109,8 @@
     "changelog": "Perubahan",
     "legal": "© Alban Pasquelin — dirilis di bawah <a href=\"https://github.com/pasquelin/map3D/blob/main/LICENSE\">PolyForm Noncommercial 1.0.0</a>. Penggunaan komersial memerlukan lisensi terpisah.",
     "eula": "Ketentuan penggunaan",
-    "notices": "Pemberitahuan pihak ketiga"
+    "notices": "Pemberitahuan pihak ketiga",
+    "authorHref": "https://www.pasquelin.com/en/"
   },
   "tooling": {
     "eyebrow": "Sedang bekerja",
