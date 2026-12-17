@@ -10,7 +10,8 @@
   "head": {
     "title": "map3d — real-time 3D cartography for React",
     "description": "React library for real-time 3D maps: photorealistic globe, DOM markers and clusters, a Figma-style drawing editor, live viewport-driven data.",
-    "ogDescription": "An imperative Three.js engine that React mounts and stays out of. Photorealistic globe, DOM markers, drawing editor, live data."
+    "ogDescription": "An imperative Three.js engine that React mounts and stays out of. Photorealistic globe, DOM markers, drawing editor, live data.",
+    "ogImageAlt": "A 3D map of central Paris along the Seine, with drawn zones and clustered markers, the drawing toolbar on the left and the map controls on the right."
   },
   "nav": {
     "demos": "Demos",

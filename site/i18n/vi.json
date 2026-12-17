@@ -10,7 +10,8 @@
   "head": {
     "title": "map3d — bản đồ 3D thời gian thực cho React",
     "description": "Thư viện React cho bản đồ 3D thời gian thực: quả địa cầu ảnh thực, marker và cụm bằng DOM, trình vẽ, dữ liệu trực tiếp theo khung nhìn.",
-    "ogDescription": "Một engine Three.js mệnh lệnh mà React gắn vào rồi để yên cho nó chạy. Địa cầu ảnh thực, marker DOM, trình vẽ, dữ liệu trực tiếp."
+    "ogDescription": "Một engine Three.js mệnh lệnh mà React gắn vào rồi để yên cho nó chạy. Địa cầu ảnh thực, marker DOM, trình vẽ, dữ liệu trực tiếp.",
+    "ogImageAlt": "Bản đồ 3D trung tâm Paris dọc sông Seine, với các vùng đã vẽ và các điểm đánh dấu được gom nhóm, thanh công cụ vẽ bên trái và các nút điều khiển bản đồ bên phải."
   },
   "nav": {
     "demos": "Bản demo",
