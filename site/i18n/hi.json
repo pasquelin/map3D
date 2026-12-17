@@ -109,7 +109,8 @@
     "changelog": "बदलाव",
     "legal": "© Alban Pasquelin — <a href=\"https://github.com/pasquelin/map3D/blob/main/LICENSE\">PolyForm Noncommercial 1.0.0</a> के तहत जारी। व्यावसायिक उपयोग के लिए अलग लाइसेंस चाहिए।",
     "eula": "उपयोग की शर्तें",
-    "notices": "तृतीय-पक्ष सूचनाएँ"
+    "notices": "तृतीय-पक्ष सूचनाएँ",
+    "authorHref": "https://www.pasquelin.com/en/"
   },
   "tooling": {
     "eyebrow": "काम करते हुए",

@@ -17,13 +17,8 @@
     <link rel="icon" href="{{root}}assets/mark.webp" type="image/webp" />
     {{alternates}}
 
-    <meta property="og:type" content="website" />
-    <meta property="og:locale" content="{{ogLocale}}" />
-    {{localeAlternates}}
-    <meta property="og:title" content="{{head.title}}" />
-    <meta property="og:description" content="{{head.ogDescription}}" />
-    <meta property="og:image" content="https://pasquelin.github.io/map3D/assets/hero.webp" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <!-- Robots, Open Graph et Twitter : rendus par `site/build.mjs`, avec l'adresse de CETTE langue. -->
+    {{seo}}
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -327,6 +322,7 @@
         <a href="https://github.com/pasquelin/map3D/blob/main/CHANGELOG.md">{{footer.changelog}}</a>
         <a href="https://www.linkedin.com/in/alban-pasquelin/" target="_blank" rel="noopener">LinkedIn</a>
         <a href="https://github.com/pasquelin" target="_blank" rel="noopener">@pasquelin</a>
+        <a href="{{footer.authorHref}}" rel="author">Alban Pasquelin</a>
         <a href="https://github.com/pasquelin/map3D/blob/main/EULA.md">{{footer.eula}}</a>
         <a href="https://github.com/pasquelin/map3D/blob/main/THIRD-PARTY-NOTICES.md">{{footer.notices}}</a>
       </div>
