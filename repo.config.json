@@ -21,10 +21,10 @@
       "runtimePlatform": "React 19, three.js"
     },
     "ogImage": {
-      "path": "assets/hero.webp",
-      "width": 1600,
-      "height": 900,
-      "type": "image/webp"
+      "path": "assets/og.jpg",
+      "width": 1200,
+      "height": 630,
+      "type": "image/jpeg"
     },
     "copy": [
       "styles.css",

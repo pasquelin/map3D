@@ -6,6 +6,7 @@ export default defineConfig({
     // `jsdom` uniquement pour ce dont les fonctions pures ont réellement besoin :
     // `navigator.language` (résolution de locale) et `Response` (politique réseau).
     environment: 'jsdom',
+    setupFiles: ['./vitest.setup.ts'],
     // L'exemple est inclus : son banc d'essai déduit ses contrôleurs de `defaultConfig`,
     // et le seul garde-fou contre un libellé anglais qui apparaîtrait tout seul est un
     // test (cf. `examples/react/src/config/configLabels.test.ts`).
