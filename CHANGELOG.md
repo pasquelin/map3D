@@ -6,6 +6,8 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+## [0.10.1] — 2026-12-21
+
 ### Corrigé
 
 - **Soleil et lune visibles depuis l'espace** : ils disparaissaient avec l'atmosphère quand la caméra
