@@ -6,6 +6,8 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+## [0.8.1] — 2026-12-21
+
 ### Ajouté
 
 - **Fichiers communautaires GitHub** (`.github/`) : `CONTRIBUTING.md` (installation, modèle de
@@ -15,6 +17,12 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
   chaîne d'approvisionnement OIDC + provenance), gabarits d'issues (bug, feature) et de PR.
 - **README** : badges npm (version, téléchargements) et statut CI, plus une section
   « Contributing » qui pointe les fichiers ci-dessus, le changelog et les releases.
+
+### Modifié
+
+- **Calculs écrits plusieurs fois regroupés** : lancer de rayon sous le pointeur, recherche du
+  tracé ou du lien le plus proche, géométrie des rubans et des murs, cadre de sélection, menu
+  « … » des lignes, côté d'ouverture des panneaux. Aucun changement de comportement ni d'API.
 
 ## [0.8.0] — 2026-12-03
 
