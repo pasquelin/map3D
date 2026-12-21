@@ -422,7 +422,7 @@ Ordre de rendu three.js (`renderOrder`) par **famille de couches** : les dessins
 
 ## `sky` — Ciel atmosphérique procédural
 
-Ciel calculé (modèle de Preetham + nuages), **révélé en fondu quand on descend vers le sol en 3D**. En vue globe (haute altitude) il est invisible : seuls les étoiles et le fond d'espace restent — la vue depuis l'espace n'est jamais altérée. Le soleil est le vrai point subsolaire calculé pour `sky.date`, et le lieu vient du centre visé : voyager d'un continent à l'autre change le jour et la nuit. Aucune couleur ici — le ciel est calculé physiquement à partir de ces paramètres.
+Ciel calculé (modèle de Preetham + nuages), **révélé en fondu quand on descend vers le sol en 3D**. En vue globe (haute altitude) il est invisible : seuls les étoiles et le fond d'espace restent — la vue depuis l'espace n'est jamais altérée. Le soleil est le vrai point subsolaire calculé pour `sky.date`, et le lieu vient du centre visé : voyager d'un continent à l'autre change le jour et la nuit. De nuit, les étoiles restent visibles jusqu'au sol et la lune éclaire le ciel. Aucune couleur à régler ici — le jour est calculé physiquement à partir de ces paramètres ; le coucher et la nuit ont leurs teintes propres.
 
 | Clé | Description | Défaut |
 |---|---|---|
@@ -437,7 +437,11 @@ Ciel calculé (modèle de Preetham + nuages), **révélé en fondu quand on desc
 | `sky.clouds.elevation` | Élévation apparente de la couche (0..1). | `0.5` |
 | `sky.fade.start` | Altitude caméra (m) au-dessus de laquelle le ciel est invisible (vue globe intacte). | `500000` |
 | `sky.fade.end` | Altitude caméra (m) en dessous de laquelle le ciel est plein. `start` doit être > `end`. | `90000` |
-| `sky.date` | Instant (ms epoch, comme `Date.now()`) qui fixe la position du soleil. `0` = l'heure de montage de la carte, figée. Une valeur > 0 fige un instant précis (déterministe). | `0` |
+| `sky.date` | Instant (ms epoch, comme `Date.now()`) qui fixe la position du soleil et de la lune. `0` = l'heure de montage de la carte, figée. Une valeur > 0 fige un instant précis (déterministe). | `0` |
+| `sky.sunset` | Couleurs du lever et du coucher (orange, rose, mauve), quand le soleil est bas. `0` = modèle physique seul, plus terne ; `1` = pleines couleurs. | `1` |
+| `sky.night.glow` | Lueur bleutée de l'atmosphère de nuit : `0` = noir d'encre, `1` = normale. | `1` |
+| `sky.night.moon` | Éclat de la lune et de son halo, à sa position et sa phase réelles. `0` = pas de lune. | `1` |
+| `sky.night.moonSize` | Taille apparente de la lune (`1` = taille réelle, quelques pixels ; minimum). | `3` |
 
 ## `pedestrian` — Mode piéton / première personne
 

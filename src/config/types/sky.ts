@@ -4,8 +4,9 @@
  * étoiles et le fond d'espace restent — la vue depuis l'espace n'est jamais altérée.
  *
  * Le soleil est le vrai point subsolaire calculé pour `date` ; le lieu vient du centre
- * visé, donc voyager d'un continent à l'autre change le jour/la nuit. Aucune couleur ici :
- * le ciel est calculé physiquement à partir de ces paramètres.
+ * visé, donc voyager d'un continent à l'autre change le jour/la nuit. De nuit, les étoiles
+ * restent visibles et la lune est à sa vraie place. Aucune couleur à
+ * régler ici : le jour est calculé physiquement ; le coucher et la nuit ont leurs teintes propres.
  */
 export type SkyConfig = {
   /** Active le ciel. `false` = étoiles + fond couleur seuls (comportement d'avant). */
@@ -38,8 +39,22 @@ export type SkyConfig = {
     end: number
   }
   /**
-   * Instant (ms epoch, comme `Date.now()`) qui fixe la position du soleil. `0` = l'heure
+   * Instant (ms epoch, comme `Date.now()`) qui fixe la position du soleil et de la lune. `0` = l'heure
    * de montage de la carte, figée. Une valeur > 0 fige un instant précis (déterministe).
    */
   date: number
+  /**
+   * Couleurs du lever et du coucher (orange, rose, mauve), quand le soleil est bas.
+   * `0` = modèle physique seul, plus terne ; `1` = pleines couleurs.
+   */
+  sunset: number
+  /** Ciel de nuit : étoiles, lueur de l'horizon et lune, à sa position et sa phase réelles. */
+  night: {
+    /** Lueur bleutée de l'atmosphère de nuit : `0` = noir d'encre, `1` = normale. */
+    glow: number
+    /** Éclat de la lune et de son halo. `0` = pas de lune. */
+    moon: number
+    /** Taille apparente de la lune (`1` = taille réelle, minimum). */
+    moonSize: number
+  }
 }

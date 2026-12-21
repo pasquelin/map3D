@@ -423,7 +423,7 @@ three.js render order (`renderOrder`) per **layer family**: drawings go above re
 
 ## `sky` — Procedural atmospheric sky
 
-Computed sky (Preetham model + clouds), **faded in as you descend toward the ground in 3D**. In globe view (high altitude) it is invisible: only the stars and the space background remain — the view from space is never altered. The sun is the real subsolar point computed for `sky.date`, and the location comes from the targeted center: travelling from one continent to another changes day and night. No color here — the sky is computed physically from these parameters.
+Computed sky (Preetham model + clouds), **faded in as you descend toward the ground in 3D**. In globe view (high altitude) it is invisible: only the stars and the space background remain — the view from space is never altered. The sun is the real subsolar point computed for `sky.date`, and the location comes from the targeted center: travelling from one continent to another changes day and night. At night the stars stay visible down to the ground and the moon lights the sky. No color to set here — the day sky is computed physically from these parameters; sunset and night have their own tints.
 
 | Key | Description | Default |
 |---|---|---|
@@ -438,7 +438,11 @@ Computed sky (Preetham model + clouds), **faded in as you descend toward the gro
 | `sky.clouds.elevation` | Apparent elevation of the layer (0..1). | `0.5` |
 | `sky.fade.start` | Camera altitude (m) above which the sky is invisible (globe view intact). | `500000` |
 | `sky.fade.end` | Camera altitude (m) below which the sky is full. `start` must be > `end`. | `90000` |
-| `sky.date` | Instant (ms epoch, like `Date.now()`) that fixes the sun's position. `0` = the map's mount time, frozen. A value > 0 freezes a precise instant (deterministic). | `0` |
+| `sky.date` | Instant (ms epoch, like `Date.now()`) that fixes the position of the sun and the moon. `0` = the map's mount time, frozen. A value > 0 freezes a precise instant (deterministic). | `0` |
+| `sky.sunset` | Sunrise and sunset colors (orange, pink, mauve) when the sun is low. `0` = physical model only, duller; `1` = full colors. | `1` |
+| `sky.night.glow` | Bluish glow of the night atmosphere: `0` = pitch black, `1` = normal. | `1` |
+| `sky.night.moon` | Brightness of the moon and its halo, at its real position and phase. `0` = no moon. | `1` |
+| `sky.night.moonSize` | Apparent size of the moon (`1` = real size, a few pixels; minimum). | `3` |
 
 ## `pedestrian` — Pedestrian / first-person mode
 
