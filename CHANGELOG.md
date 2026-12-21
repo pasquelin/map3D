@@ -6,6 +6,13 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+### Corrigé
+
+- **Soleil et lune visibles depuis l'espace** : ils disparaissaient avec l'atmosphère quand la caméra
+  s'éloignait. Ils gardent maintenant tout leur éclat, à toute altitude ; seule la Terre les cache.
+- **Éblouissement dans l'espace** : l'éclat du soleil y est plus large et noie les étoiles voisines.
+  Sa force suit `sky.sun.glow`.
+
 ## [0.10.0] — 2026-12-21
 
 ### Ajouté

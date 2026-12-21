@@ -422,7 +422,7 @@ Ordre de rendu three.js (`renderOrder`) par **famille de couches** : les dessins
 
 ## `sky` — Ciel atmosphérique procédural
 
-Ciel calculé (modèle de Preetham + nuages), **révélé en fondu quand on descend vers le sol en 3D**. En vue globe (haute altitude) il est invisible : seuls les étoiles, la Voie lactée et le fond d'espace restent — la vue depuis l'espace n'est jamais altérée. Le soleil est le vrai point subsolaire calculé pour `sky.date`, et le lieu est celui de la caméra : voyager d'un continent à l'autre change le jour et la nuit. De nuit, les étoiles restent visibles jusqu'au sol et la lune éclaire le ciel. Aucune couleur à régler ici — le jour est calculé physiquement à partir de ces paramètres ; le coucher et la nuit ont leurs teintes propres.
+Ciel calculé (modèle de Preetham + nuages), **révélé en fondu quand on descend vers le sol en 3D**. En vue globe (haute altitude) l'atmosphère est invisible : il reste les étoiles, la Voie lactée, le soleil avec son éclat et la lune. Seule la Terre cache ces deux astres. Le soleil est le vrai point subsolaire calculé pour `sky.date`, et le lieu est celui de la caméra : voyager d'un continent à l'autre change le jour et la nuit. De nuit, les étoiles restent visibles jusqu'au sol et la lune éclaire le ciel. Aucune couleur à régler ici — le jour est calculé physiquement à partir de ces paramètres ; le coucher et la nuit ont leurs teintes propres.
 
 | Clé | Description | Défaut |
 |---|---|---|
@@ -435,7 +435,7 @@ Ciel calculé (modèle de Preetham + nuages), **révélé en fondu quand on desc
 | `sky.clouds.density` | Opacité des nuages (0..1). | `0.9` |
 | `sky.clouds.scale` | Échelle du motif de nuages (plus petit = nuages plus grands). | `0.0002` |
 | `sky.clouds.elevation` | Élévation apparente de la couche (0..1). | `0.5` |
-| `sky.fade.start` | Altitude caméra (m) au-dessus de laquelle le ciel est invisible (vue globe intacte). | `500000` |
+| `sky.fade.start` | Altitude caméra (m) au-dessus de laquelle l'atmosphère est invisible (vue globe). Le soleil et la lune restent visibles. | `500000` |
 | `sky.fade.end` | Altitude caméra (m) en dessous de laquelle le ciel est plein. `start` doit être > `end`. | `90000` |
 | `sky.date` | Instant (ms epoch, comme `Date.now()`) qui fixe la position du soleil et de la lune. `0` = l'heure de montage de la carte, figée. Une valeur > 0 fige un instant précis (déterministe). | `0` |
 | `sky.sunset` | Couleurs du lever et du coucher (orange, rose, mauve), quand le soleil est bas. `0` = modèle physique seul, plus terne ; `1` = pleines couleurs. | `1` |
