@@ -2,13 +2,13 @@ import * as THREE from 'three'
 import type { SkyConfig } from '../config/types'
 import type { LatLng } from '../shared'
 import type { CameraState } from './Camera'
-import { clamp, DEG2RAD, EARTH_RADIUS_MEAN, easeInOutCubic } from './math'
+import { clamp, DEG2RAD, EARTH_RADIUS_MEAN, easeInOutCubic, smoothstep } from './math'
 import { siderealAngle, sublunarPoint } from './moon'
 import { NightSky } from './NightSky'
 import type { Projection } from './Projection'
-import { Sky } from './Sky'
+import { RISE, Sky } from './Sky'
 import { loadMilkyWay, loadMoonMap, loadStars } from './skyAssets'
-import { daylight, horizonDip, horizonInView } from './skyGeometry'
+import { clearance, daylight, horizonDip, horizonInView } from './skyGeometry'
 import { tintHaze } from './skyHaze'
 import { subsolarPoint } from './sun'
 
@@ -106,8 +106,9 @@ export class SkyController {
 
   /**
    * Passe par frame. Fondu déduit de l'altitude : au-dessus de `fade.start` l'atmosphère est
-   * invisible (vue globe), sous `fade.end` elle est pleine. Horizon hors cadre — la vue de
-   * dessus, la plus courante — : un simple fond uni. En plein jour : pas de voûte céleste.
+   * invisible (vue globe), sous `fade.end` elle est pleine. Le soleil et la lune ne suivent pas
+   * ce fondu : seule la Terre les cache. Horizon hors cadre — la vue de dessus, la plus
+   * courante — : un simple fond uni. En plein jour : pas de voûte céleste.
    */
   update(cfg: SkyConfig, state: CameraState): void {
     const { start, end } = cfg.fade
@@ -132,22 +133,28 @@ export class SkyController {
 
     let day = 0
     let moonUp = false
+    n.sunVeil.value = 0
     if (sky) {
       const u = sky.uniforms
       this.projection.worldNormal(this.subsolar, u.sunPosition.value)
       this.projection.worldNormal(this.sublunar, u.moonPosition.value)
-      day = daylight(u.sunPosition.value.dot(u.up.value))
+      const sunHeight = u.sunPosition.value.dot(u.up.value)
+      day = daylight(sunHeight)
       u.daylight.value = day
-      // Marge : disque entier, plus la bande où `Sky` éteint sa clarté sous l'horizon (0,12).
-      moonUp = u.moonPosition.value.dot(u.up.value) + dip > -0.12 - u.moonRadius.value
+      u.sunClearance.value = clearance(sunHeight, dip)
+      u.moonClearance.value = clearance(u.moonPosition.value.dot(u.up.value), dip)
+      // Marge du disque entier : la face de la lune ne s'éteint pas avec sa clarté.
+      moonUp = u.moonClearance.value > RISE.moon[0] - u.moonRadius.value
       u.moonIntensity.value = this.moonMap && moonUp ? cfg.night.moon : 0
-      sky.visible = inView && opacity > 0
+      const sunShine = smoothstep(RISE.sun[0], RISE.sun[1], u.sunClearance.value)
+      n.sunVeil.value = (1 - opacity) * Math.min(1, cfg.sun.glow) * sunShine
+      sky.visible = inView && (opacity > 0 || sunShine > 0 || u.moonIntensity.value > 0)
     }
 
     // Plein jour près du sol : le ciel opaque recouvrirait la voûte.
     const starry = inView && !(opacity >= 1 && day >= 1)
     night.visible = starry || !inView
-    if (starry) this.loadNight(cfg, moonUp && opacity > 0 && day < 1)
+    if (starry) this.loadNight(cfg, moonUp)
     // Même teinte que la brume : sans tuiles, incliner la carte ne fait pas sauter la couleur.
     if (inView) n.backdrop.value.set(0)
     else this.tintHaze(n.backdrop.value).convertLinearToSRGB()
