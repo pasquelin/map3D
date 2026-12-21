@@ -44,8 +44,8 @@ type SymbolEntry = {
   category: string       // grouping bucket in the palette (free-form string)
   description?: string
   keywords?: string[]    // extra terms for the palette's search
-  multiPoint?: boolean   // tactical graphic (perimeter, axis, area)
-  minPoints?: number
+  multiPoint?: boolean   // tactical graphic (perimeter, axis, area) — drawn point by point (§ 8)
+  minPoints?: number     // multi-point: ≥ 3 = closed area, otherwise a line
   color?: string
   minZoom?: number       // appearance threshold of the PLACED symbol (see § 6)
   tags?: string[]        // default ['symbol', category]
@@ -173,9 +173,9 @@ Usage details, and why:
   name on hover): a MIL-STD pictogram alone does not say what it is.
 - The grab is **immediate** on a thumbnail (`longPressMs: 0`) — a palette has no click
   to preserve, unlike a marker whose click opens a sheet.
-- `multiPoint` entries are **listed but greyed out** rather than hidden, so the
-  catalogue does not look incomplete. They are **ignored on drop**: they are placed by
-  collecting successive points, a mode that is not implemented yet.
+- `multiPoint` entries (tactical graphics) are **picked with a click**, not dragged: a
+  drop only gives one point. The click closes the palette and starts placing the graphic
+  on the map, point by point — see [§ 8](#8-multi-point-tactical-graphics).
 - The panel is only mounted while open: closed, it never calls the renderer.
 
 A grabbed thumbnail is a payload of the generic drag-and-drop (`engine.drag`, see
@@ -206,6 +206,12 @@ symbols.setAffiliation(v)
 symbols.paletteOpen          // published by the button, never read back by it
 symbols.setPaletteOpen(open)
 symbols.place(key, at, variant?)   // places a symbol → id, or null
+symbols.count                // placed symbols, icons AND multi-point graphics
+symbols.graphic              // multi-point placement in progress, or null (§ 8)
+symbols.startGraphic(key)    // arms the placement of a `multiPoint` entry → boolean
+symbols.finishGraphic()      // validates → id of the shape, or null if points are missing
+symbols.cancelGraphic()
+symbols.setGraphicTitle(t)   // name (comment) placed with the graphic
 ```
 
 The rest is the shapes' CRUD: `addShape`, `updateShape`, `removeShape`, `undo`/`redo`,
@@ -271,6 +277,66 @@ symbols.place('hospital', { lat, lng })
 
 **Receive a drop elsewhere on the map** — `useMapDropZone({ accept, onDrop })`, which
 yields the targeted lat/lng via ellipsoid raycast (accurate in a tilted view as in 2D).
+
+---
+
+## 8. Multi-point tactical graphics
+
+The catalogue's `multiPoint` entries — phase line, limit of advance, boundary, area of
+operations, objective… — are not dropped: they are **drawn point by point**.
+
+1. In the palette, a **click** on the entry closes the panel and arms the placement (the
+   `symbol` tool takes the clicks).
+2. Each click on the map adds a **control point**; a rubber-band segment follows the cursor.
+3. **Enter**, a **double-click** (or a click on the last point), or **Validate** in the
+   placement bar finish it — as soon as the catalogue's `minPoints` is reached. An area
+   also closes with a click on its first point (magnet, like the polygon).
+4. **Escape** or **Cancel** abandons it: nothing is created. Switching tools validates a
+   complete graphic and abandons an incomplete one. Reopening the palette keeps the
+   points placed; picking another entry there abandons the placement in progress.
+
+During placement, a **bar** (mounted by `<DrawLayer>`, nothing to wire) shows the entry,
+the points placed against the required minimum, an optional **name/comment** field, and
+the Validate / Cancel buttons. Its texts live in `labels.symbols` (`graphicProgress`,
+`graphicInstructions`, `graphicTitle`, `graphicFinish`, `graphicCancel`).
+
+**What gets created** is an ordinary drawing shape carrying `symbol: { key, variant }`:
+
+| Entry | Shape |
+|---|---|
+| `minPoints < 3` (lines) | `kind: 'line'`, open, N points |
+| `minPoints ≥ 3` (areas) | `kind: 'polygon'`, closed, filled |
+
+It therefore inherits **everything** from the shapes: vertex handles to move each
+control point, move/rotation of the whole, `Delete`, eraser, undo/redo, `toGeoJSON` /
+`fromGeoJSON` (with `symbol` preserved), per-shape events. Tags: `['symbol', <key>]`, and
+`config.erase.targets.symbol` governs them like icons.
+
+Style: colour of the entry (`SymbolEntry.color`), otherwise of the affiliation, otherwise
+of the tool; width and fill come from `config.interaction.symbols.graphic`
+(`width: 3`, `fillOpacity: 0.1`). A **label** placed at the centre of the area (middle
+of the line) gives the translated catalogue name, then the shape's `title` (the comment
+entered at placement), with a chip in the stroke colour.
+
+```tsx
+const { symbols } = useDrawing()
+// From your own UI rather than the palette:
+symbols.startGraphic('phaseLine')
+```
+
+```tsx
+<Map
+  draw={{
+    onShapeAdd: (s) => {
+      if (s.symbol && s.kind !== 'symbol') saveGraphic(s.symbol.key, s.points, s.title)
+    },
+  }}
+/>
+```
+
+> The geometry is drawn by map3d (line or area in the catalogue's colour): the MIL-STD
+> **decorations** computed by the SDK for some graphics (text modifiers, ticks) are not
+> drawn. The SIDC and affiliation are preserved (`symbol.key` + `symbol.variant`).
 
 ---
 

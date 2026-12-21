@@ -2,7 +2,16 @@
   "name": "map3d",
   "repo": "pasquelin/map3D",
   "author": "Alban Pasquelin",
-  "license": "https://polyformproject.org/licenses/noncommercial/1.0.0/",
+  "person": {
+    "@id": "https://www.pasquelin.com/#person",
+    "name": "Alban Pasquelin",
+    "url": "https://www.pasquelin.com/fr/",
+    "sameAs": [
+      "https://github.com/pasquelin",
+      "https://www.linkedin.com/in/alban-pasquelin/"
+    ]
+  },
+  "license": "https://polyformproject.org/licenses/noncommercial/1.0.0",
   "site": {
     "url": "https://pasquelin.github.io/map3D/",
     "defaultLang": "en",
@@ -11,10 +20,20 @@
       "programmingLanguage": "TypeScript",
       "runtimePlatform": "React 19, three.js"
     },
+    "ogImage": {
+      "path": "assets/og.jpg",
+      "width": 1200,
+      "height": 630,
+      "type": "image/jpeg"
+    },
     "copy": [
       "styles.css",
       "hud.js",
       "assets"
+    ],
+    "fromRoot": [
+      "llms.txt",
+      "llms-full.txt"
     ],
     "optional": [
       {

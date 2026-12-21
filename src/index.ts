@@ -123,7 +123,16 @@ export type {
 } from './layers/DrawLayer'
 // Formes vues par l'app hôte : identité stable + métadonnées métier opaques,
 // monnaie d'échange des events par forme et du CRUD par identité.
-export type { DrawnShape, NewShape, ShapePatch, ShapeMeta, ShapeSymbol, MutateOptions } from './layers/DrawLayer'
+export type {
+  DrawnShape,
+  NewShape,
+  ShapePatch,
+  ShapeMeta,
+  ShapeSymbol,
+  MutateOptions,
+  SymbolGraphicSpec,
+  SymbolGraphicState,
+} from './layers/DrawLayer'
 // Contraintes métier du dessin utilisateur (périmètres autorisés, aire max).
 export type { DrawConstraints, DrawRejectReason } from './layers/DrawLayer'
 // Prédicats GÉODÉSIQUES (lat/lng, m²) — verdict stable, indépendant de la caméra.
@@ -217,6 +226,12 @@ export type {
 export { createTileSource, type TileSource } from './core/tileSource'
 export { InternalTileSource } from './core/internalTiles'
 export { GoogleTileSource } from './core/googleTiles'
+/**
+ * Source de tuiles 3D photoréalistes (`<Map tileset3d>`). Seul le CONTRAT vit ici : une
+ * source concrète sort d'une entrée à part du paquet (`@pasquelin/map3d/cesium-ion`),
+ * pour qu'un hôte qui ne s'en sert pas n'en embarque rien.
+ */
+export type { Tileset3dSource } from './core/tileset3d'
 /**
  * Capacités du fond de carte. `canEnterMode` est la table de vérité que la barre livrée
  * applique déjà : un hôte qui compose la sienne s'en sert plutôt que de redériver la

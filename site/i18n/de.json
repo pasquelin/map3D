@@ -10,7 +10,8 @@
   "head": {
     "title": "map3d — 3D-Kartografie in Echtzeit für React",
     "description": "React-Bibliothek für 3D-Kartografie in Echtzeit: fotorealistischer Globus, DOM-Marker und -Cluster, Zeichen-Editor, viewport-gesteuerte Live-Daten.",
-    "ogDescription": "Eine imperative Three.js-Engine, die React montiert und dann arbeiten lässt. Fotorealistischer Globus, DOM-Marker, Zeichen-Editor, Live-Daten."
+    "ogDescription": "Eine imperative Three.js-Engine, die React montiert und dann arbeiten lässt. Fotorealistischer Globus, DOM-Marker, Zeichen-Editor, Live-Daten.",
+    "ogImageAlt": "Eine 3D-Karte der Pariser Innenstadt an der Seine mit gezeichneten Zonen und gruppierten Markern, links die Zeichenleiste, rechts die Kartensteuerung."
   },
   "nav": {
     "demos": "Demos",
@@ -53,7 +54,7 @@
     "reactName": "Leitstand",
     "reactText": "Eine 3D-Karte mit nach Schweregrad geclusterten Meldungen, die beim Bewegen nachgeladen werden, animierten Einheiten mit Kameraverfolgung, Zonen, dem vollständigen Zeichen-Editor, Hell/Dunkel-Umschaltung und einem alternativen Neon-Theme.",
     "reactShotAlt": "Die React-Demo: Zeichen-Editor, Rahmenauswahl und Live-Markerliste",
-    "reactNote": "Ohne Cesium-Ion-Token veröffentlicht, startet also auf der selbst gehosteten Basiskarte — alles andere läuft. Für den fotorealistischen Globus das Repository klonen, <code>VITE_CESIUM_ION_TOKEN</code> setzen und <code>providers.tiles3d.provider</code> auf <code>external</code> stellen.",
+    "reactNote": "Ohne Cesium-ion-Token veröffentlicht, startet also auf der selbst gehosteten Basiskarte — alles andere läuft. Für den fotorealistischen Globus das Repository klonen, <code>VITE_CESIUM_ION_TOKEN</code> setzen und <code>providers.tiles3d.provider</code> auf <code>external</code> stellen.",
     "reactCta": "Demo öffnen"
   },
   "gallery": {
@@ -84,7 +85,7 @@
     "title": "Was mitgeliefert wird",
     "lede": "Jede Oberfläche — Werkzeugleiste, Steuerung, Suche, Koordinatengitter, Clustering — wird innerhalb von <code>&lt;Map&gt;</code> montiert und über Konfiguration gesteuert. Sie liefern die Daten.",
     "tilesName": "Fotorealistisches 3D, flaches 2D",
-    "tilesText": "Google Photorealistic 3D Tiles über Cesium Ion, ein Ellipsoid-Globus ohne Token und eine 2D-Basiskarte von Google oder Ihrem eigenen XYZ-Server.",
+    "tilesText": "Google Photorealistic 3D Tiles, direkt oder über den optionalen Einstiegspunkt für Cesium ion, mit einem Ellipsoid-Globus als Fallback, sowie eine 2D-Basiskarte von Google oder Ihrem eigenen XYZ-Server.",
     "markersName": "DOM-Marker und -Cluster",
     "markersText": "Echte DOM-Knoten mit nativem Hover, Fokus und CSS-Animation. Wiederverwendet und in einem einzigen <code>translate3d</code>-Durchgang geschrieben; eine bewegte Einheit gleitet, statt neu erzeugt zu werden.",
     "drawingName": "Zeichen-Editor",
@@ -109,7 +110,8 @@
     "changelog": "Changelog",
     "legal": "© Alban Pasquelin — veröffentlicht unter <a href=\"https://github.com/pasquelin/map3D/blob/main/LICENSE\">PolyForm Noncommercial 1.0.0</a>. Kommerzielle Nutzung erfordert eine separate Lizenz.",
     "eula": "Nutzungsbedingungen",
-    "notices": "Hinweise Dritter"
+    "notices": "Hinweise Dritter",
+    "authorHref": "https://www.pasquelin.com/en/"
   },
   "tooling": {
     "eyebrow": "In Aktion",

@@ -122,8 +122,18 @@ export type MapLabels = {
     noMatch: string
     /** Titre de la section de choix d'affiliation. */
     affiliation: string
-    /** Graphique multi-points : posé par clics successifs, pas par dépôt. */
+    /** Infobulle d'un graphique multi-points de la palette : il se pose au clic, pas au glisser. */
     multiPointHint: string
+    /** Barre de pose multi-points : consigne des gestes (clic, Entrée, double-clic, Échap). */
+    graphicInstructions: string
+    /** Barre de pose multi-points : avancement — `{count}` points posés, `{min}` exigés. */
+    graphicProgress: string
+    /** Barre de pose multi-points : champ du nom (commentaire) de la forme. */
+    graphicTitle: string
+    /** Barre de pose multi-points : bouton de validation. */
+    graphicFinish: string
+    /** Barre de pose multi-points : bouton d'abandon. */
+    graphicCancel: string
     /** Entrée « Supprimer » du menu contextuel d'un symbole posé sur la carte. */
     delete: string
     /** Libellé par catégorie du catalogue (clé du catalogue → texte affiché). */

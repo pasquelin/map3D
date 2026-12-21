@@ -33,8 +33,8 @@ its build output and its release pipeline.
 
 Out of scope, because they belong to someone else or are the host application's responsibility:
 
-- **Third-party services and their keys.** map3d consumes Google Photorealistic 3D Tiles (via a
-  Cesium Ion token), Google Routes and any XYZ basemap you point it at. The library never ships a
+- **Third-party services and their keys.** map3d consumes Google Photorealistic 3D Tiles
+  (directly, or via Cesium ion), Google Routes and any XYZ basemap you point it at. The library never ships a
   key: tokens come from the host app's configuration. Restricting, rotating and billing them is the
   host's job. Report issues in those services to their vendors.
 - **Peer dependencies** — `react`, `react-dom`, `three` — and the externalised MIL-STD-2525D SDK

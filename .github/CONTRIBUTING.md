@@ -1,7 +1,7 @@
 # Contributing to map3d
 
 Thanks for taking the time. This page is the short version of what the project expects;
-the long version lives in [`CLAUDE.md`](../CLAUDE.md) and [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md).
+the long version lives in [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md).
 
 > 🇫🇷 Le code source, les commentaires et la JSDoc de ce dépôt sont **en français**.
 > La documentation utilisateur est bilingue (`docs/fr/` et `docs/en/`). Les issues et les PR

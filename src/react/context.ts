@@ -19,6 +19,7 @@ import type {
   NewShape,
   SelectMode,
   ShapePatch,
+  SymbolGraphicState,
 } from '../layers/DrawLayer'
 import type { DrawSettings } from '../layers/draw/DrawSettings'
 import type { RenderedSymbol, SymbolCatalog, SymbolRenderOptions } from '../symbols/types'
@@ -238,11 +239,29 @@ export type DrawingApi = {
     /** Pose un symbole du catalogue (utilisé par le dépôt de la palette). */
     place: (key: string, at: LatLng, variant?: string) => string | null
     /**
-     * Nombre de symboles POSÉS sur la carte — le badge du bouton de barre, et rien d'autre
-     * (même rôle que `useCatalogActiveCount`). Suit la signature des symboles, pas le
-     * `rev` du tracé : il ne rebondit donc pas à chaque frame d'un dessin en cours.
+     * Nombre de symboles POSÉS sur la carte — icônes et graphiques multi-points — le
+     * badge du bouton de barre, et rien d'autre (même rôle que `useCatalogActiveCount`).
+     * Suit la signature des symboles, pas le `rev` du tracé : il ne rebondit donc pas à
+     * chaque frame d'un dessin en cours.
      */
     count: number
+    /**
+     * Pose d'un graphique tactique multi-points en cours (`null` = aucune) : entrée du
+     * catalogue, points déjà posés, minimum exigé. C'est ce que lit la barre de pose.
+     */
+    graphic: SymbolGraphicState | null
+    /**
+     * Arme la pose d'une entrée `multiPoint` du catalogue (outil `symbol`) : un clic par
+     * point de contrôle, Entrée ou double-clic pour valider, Échap pour abandonner.
+     * `false` si l'entrée n'est pas multi-points ou si l'outil `symbol` n'est pas autorisé.
+     */
+    startGraphic: (key: string) => boolean
+    /** Valide la pose → id de la forme créée, `null` s'il manque des points. */
+    finishGraphic: () => string | null
+    /** Abandonne la pose (rien n'est créé). */
+    cancelGraphic: () => void
+    /** Nom (commentaire) posé avec le graphique, comme `title` d'une forme. */
+    setGraphicTitle: (title: string) => void
   }
 }
 

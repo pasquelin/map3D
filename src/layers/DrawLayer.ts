@@ -125,6 +125,38 @@ export type ShapeMeta = Record<string, unknown>
  */
 export type ShapeSymbol = { key: string; variant?: string }
 
+/**
+ * Graphique tactique **multi-points** à poser (ligne de phase, axe, zone…) : une entrée
+ * `multiPoint` du catalogue, collectée clic par clic. Le résultat est une forme ordinaire
+ * — `kind: 'line'` (ouverte) ou `'polygon'` (fermée) — qui porte `symbol` : elle hérite
+ * donc de l'édition par sommets, de la gomme, de l'historique et du GeoJSON des formes.
+ */
+export type SymbolGraphicSpec = {
+  key: string
+  variant?: string
+  /** `true` = surface (polygone fermé), `false` = ligne ouverte. */
+  closed: boolean
+  /** Points de contrôle exigés avant validation (relevé à 3 pour une surface). */
+  minPoints: number
+  /** Style de la forme posée (couleur du catalogue, épaisseur, remplissage). */
+  style?: DrawStyle
+  /** Nom (commentaire) posé avec la forme — cf. `Drawing.title`. */
+  title?: string
+}
+
+/** Pose multi-points en cours, telle que la voit l'UI (barre de progression). */
+export type SymbolGraphicState = {
+  key: string
+  variant?: string
+  closed: boolean
+  minPoints: number
+  /** Points de contrôle déjà posés (le point élastique sous le curseur exclu). */
+  points: number
+  title?: string
+  /** Couleur du trait demandée à l'armement (`SymbolGraphicSpec.style.color`). */
+  color?: string
+}
+
 export type Drawing = {
   id: string
   kind: DrawTool
@@ -151,7 +183,10 @@ export type Drawing = {
   tags: string[]
   /** Métadonnées de l'app hôte — opaques pour la lib (cf. `ShapeMeta`). */
   meta?: ShapeMeta
-  /** `kind: 'symbol'` uniquement : entrée de catalogue à plaquer sur les 4 coins. */
+  /**
+   * Entrée de catalogue : icône ponctuelle (`kind: 'symbol'`) ou graphique tactique
+   * multi-points (`kind: 'line'` / `'polygon'`, cf. `SymbolGraphicSpec`).
+   */
   symbol?: ShapeSymbol
 }
 
@@ -171,7 +206,7 @@ export type DrawnShape = {
   tags: string[]
   locked?: boolean
   meta?: ShapeMeta
-  /** `kind: 'symbol'` uniquement (cf. `ShapeSymbol`). */
+  /** Symbole du catalogue : icône (`kind: 'symbol'`) ou graphique multi-points (cf. `ShapeSymbol`). */
   symbol?: ShapeSymbol
 }
 
@@ -259,7 +294,7 @@ type GeoJSONFeature = {
     radius?: number
     locked?: boolean
     meta?: ShapeMeta
-    /** `kind: 'symbol'` : entrée de catalogue à replaquer à l'import. */
+    /** Entrée de catalogue à replaquer à l'import (icône ou graphique multi-points). */
     symbol?: ShapeSymbol
   }
 }
@@ -268,10 +303,11 @@ export type GeoJSONFeatureCollection = { type: 'FeatureCollection'; features: Ge
 /**
  * Tags par défaut d'une forme. Un symbole est tagué `['symbol', <clé>]` plutôt que
  * `['draw', 'symbol']` : dans le panneau « Couches », l'utilisateur veut filtrer
- * « les hôpitaux », pas « les symboles » en bloc.
+ * « les hôpitaux », pas « les symboles » en bloc. Un graphique multi-points suit la
+ * même règle : on filtre « les lignes de phase », pas « les lignes ».
  */
 function defaultTags(kind: DrawTool, symbol?: ShapeSymbol): string[] {
-  return kind === 'symbol' && symbol ? ['symbol', symbol.key] : ['draw', kind]
+  return symbol ? ['symbol', symbol.key] : ['draw', kind]
 }
 
 let seq = 0
@@ -496,6 +532,27 @@ export class DrawLayer implements Layer {
   symbolRenderer: SymbolRenderer | null = null
 
   /**
+   * Nom affiché sur l'étiquette d'un graphique multi-points, par clé de catalogue.
+   * Injecté par la couche React (libellé TRADUIT du catalogue) — la clé brute sinon :
+   * le core ne connaît pas les catalogues. Changer la fonction ne rafraîchit pas les
+   * étiquettes déjà posées : passer par `setSymbolLabel`.
+   */
+  private symbolLabel: (key: string) => string = (key) => key
+
+  /** Graphique multi-points en cours de pose (`null` = aucun). */
+  private graphic: SymbolGraphicSpec | null = null
+  /** Pose suspendue (palette ouverte par-dessus) : clics, Entrée et Échap ne la touchent pas. */
+  private graphicPaused = false
+  /**
+   * Notifiée quand la pose multi-points commence, gagne ou perd un point, ou se termine
+   * (`null`) — validée, annulée ou abandonnée par un changement d'outil. C'est le seul
+   * signal fiable de fin : Entrée et Échap passent par le core sans repasser par React.
+   */
+  onSymbolGraphicChange?: (state: SymbolGraphicState | null) => void
+  /** Scratch de l'ancre d'étiquette (barycentre) : aucune allocation par frame. */
+  private readonly anchorScratch: LatLng = { lat: 0, lng: 0 }
+
+  /**
    * Réglages courants, posés par la couche React (même patron que `symbolRenderer`).
    * Le core n'a pas de contexte : plutôt que de traîner le moteur entier jusqu'ici, on
    * lui donne l'arbre de valeurs dont il a besoin. `defaultConfig` tant que rien n'est
@@ -716,10 +773,17 @@ export class DrawLayer implements Layer {
     // Un geste d'édition en cours (drag) est annulé — sinon il resterait actif
     // et transformerait la forme à la reprise de l'outil sélection.
     if (this.editCtl?.active) this.editCtl.cancel()
-    // Un polygone en cours (mode clic) est VALIDÉ au changement d'outil au lieu
-    // d'être jeté — sinon cliquer sur « main » fait disparaître le tracé.
-    if (this.live && this.mode === 'click' && this.live.kind === 'polygon') this.closeCurrent()
-    else this.cancelLive()
+    // Graphique multi-points : quitter l'outil le VALIDE s'il a assez de points (même
+    // règle que le polygone), l'abandonne sinon. `'symbol'` → `'symbol'` ne touche à rien :
+    // c'est `startSymbolGraphic` qui suit, et il abandonne la pose en cours.
+    if (this.graphic) {
+      if (tool !== 'symbol' && this.finishSymbolGraphic() === null) this.cancelSymbolGraphic()
+    } else {
+      // Un polygone en cours (mode clic) est VALIDÉ au changement d'outil au lieu
+      // d'être jeté — sinon cliquer sur « main » fait disparaître le tracé.
+      if (this.live && this.mode === 'click' && this.live.kind === 'polygon') this.closeCurrent()
+      else this.cancelLive()
+    }
     // Quitter l'outil sélection OU la gomme (tout mode) abandonne sélection et marquee en
     // cours — volontairement plus large que `isEraseSelect()` : on nettoie en sortant d'`erase`.
     if ((this.tool === 'select' || this.tool === 'erase') && tool !== this.tool) {
@@ -781,8 +845,11 @@ export class DrawLayer implements Layer {
   symbolsVersion(): string {
     let sig = ''
     for (const d of this.drawings) {
-      if (d.kind !== 'symbol' || !d.symbol || !d.points[0]) continue
-      sig += `${d.id}:${d.points[0].lat},${d.points[0].lng},${d.symbol.key},${d.symbol.variant ?? ''};`
+      if (!d.symbol || !d.points[0]) continue
+      // Graphique multi-points : son identité suffit (il n'a pas de marker à
+      // repositionner) — elle fait bouger le compte des symboles posés.
+      if (d.kind !== 'symbol') sig += `g:${d.id};`
+      else sig += `${d.id}:${d.points[0].lat},${d.points[0].lng},${d.symbol.key},${d.symbol.variant ?? ''};`
     }
     return sig
   }
@@ -811,6 +878,166 @@ export class DrawLayer implements Layer {
   /** Déplace un symbole (repositionnement de son marker). */
   moveSymbol(id: string, at: LatLng): boolean {
     return this.updateShape(id, { points: [at] })
+  }
+
+  /** Symboles posés, icônes ET graphiques multi-points — le badge du bouton de barre. */
+  symbolCount(): number {
+    let n = 0
+    for (const d of this.drawings) if (d.symbol) n++
+    return n
+  }
+
+  // ── Graphiques tactiques multi-points ──
+
+  /**
+   * Arme la pose d'un graphique multi-points : chaque clic ajoute un point de contrôle,
+   * Entrée ou double-clic valide (`finishSymbolGraphic`), Échap abandonne. Une surface
+   * se valide aussi d'un clic sur son premier point (aimant, comme le polygone).
+   *
+   * L'outil actif doit être `'symbol'` pour que les clics arrivent ici — c'est la
+   * couche React qui l'arme. Un graphique déjà en cours est abandonné.
+   */
+  startSymbolGraphic(spec: SymbolGraphicSpec): void {
+    this.cancelLive()
+    this.snapping = false
+    // Une surface a besoin de trois sommets, quoi qu'en dise l'appelant : à deux, le
+    // polygone est un segment, sans aire ni remplissage.
+    this.graphic = { ...spec, minPoints: Math.max(spec.minPoints, spec.closed ? 3 : 2) }
+    this.notifyGraphic()
+  }
+
+  /** Pose multi-points en cours (`null` = aucune). */
+  symbolGraphicState(): SymbolGraphicState | null {
+    const g = this.graphic
+    if (!g) return null
+    const s: SymbolGraphicState = {
+      key: g.key,
+      closed: g.closed,
+      minPoints: g.minPoints,
+      // Le dernier point du tracé vivant est l'élastique qui suit le curseur.
+      points: this.live ? this.live.points.length - 1 : 0,
+    }
+    if (g.variant !== undefined) s.variant = g.variant
+    if (g.title) s.title = g.title
+    // Couleur EFFECTIVE du trait — celle des réglages de l'outil quand le catalogue n'en
+    // donne pas —, pour que la pastille de la barre soit celle de la forme.
+    s.color = g.style?.color ?? (this.defaultsFor?.(g.closed ? 'polygon' : 'line') ?? this.defaults).color
+    return s
+  }
+
+  /**
+   * Suspend la pose pendant qu'une surface la recouvre (palette rouverte) : les gestes qui
+   * referment cette surface — clic carte, Échap — ne doivent ni poser de point, ni valider,
+   * ni abandonner. Les boutons de la barre de pose, eux, restent actifs.
+   */
+  setSymbolGraphicPaused(paused: boolean): void {
+    this.graphicPaused = paused
+  }
+
+  /** Nom (commentaire) du graphique en cours — posé avec lui à la validation. */
+  setSymbolGraphicTitle(title: string): void {
+    if (!this.graphic) return
+    this.graphic.title = title || undefined
+    if (this.live) this.live.title = this.graphic.title
+  }
+
+  /**
+   * Valide le graphique en cours et renvoie l'id de la forme créée — `null` s'il manque
+   * des points (la pose continue) ou si les contraintes de dessin le refusent.
+   */
+  finishSymbolGraphic(): string | null {
+    const g = this.graphic
+    const d = this.live
+    if (!g || !d || this.mode !== 'click' || d.points.length - 1 < g.minPoints) return null
+    d.points.pop() // l'élastique
+    this.graphic = null
+    this.snapping = false
+    this.commitLive()
+    this.notifyGraphic()
+    return this.byId.get(d.id) === d ? d.id : null
+  }
+
+  /** Abandonne la pose en cours (rien n'est créé). */
+  cancelSymbolGraphic(): void {
+    if (!this.graphic) return
+    this.graphic = null
+    this.snapping = false
+    this.cancelLive()
+    this.notifyGraphic()
+  }
+
+  /** Pose le résolveur de noms des étiquettes et rafraîchit celles déjà affichées. */
+  setSymbolLabel(fn: (key: string) => string): void {
+    this.symbolLabel = fn
+    for (const d of this.drawings)
+      if (d.symbol && d.kind !== 'symbol' && this.labels.has(d.id)) this.ensureGraphicLabel(d)
+  }
+
+  private notifyGraphic(): void {
+    this.onSymbolGraphicChange?.(this.symbolGraphicState())
+  }
+
+  /** Clic de pose multi-points : même mécanique que le polygone (sommet figé + élastique). */
+  private handleGraphic(g: SymbolGraphicSpec, phase: PointerPhase, p: LatLng, clicks: number): boolean {
+    if (phase === 'down') {
+      if (this.live && this.mode === 'click') {
+        const pts = this.live.points
+        // Double-clic, ou clic sur le DERNIER point posé : le premier clic a déjà posé le
+        // point, le second valide. La proximité écran couvre le double-clic même là où
+        // `PointerEvent.detail` reste à 0 (il ne compte les clics que sur certains moteurs).
+        if (clicks >= 2 || this.nearScreen(pts[pts.length - 2]!, p)) {
+          this.finishSymbolGraphic()
+          return true
+        }
+        if (g.closed && pts.length - 1 >= g.minPoints && (this.snapping || this.nearFirst(pts[0]!, p))) {
+          this.finishSymbolGraphic()
+          return true
+        }
+        // Le point posé est celui de l'APPUI, pas l'élastique : au doigt, aucun survol ne
+        // précède l'appui et l'élastique est encore sur le point précédent.
+        pts[pts.length - 1] = p
+        pts.push({ ...p })
+      } else {
+        this.startGraphicLive(g, p)
+      }
+      this.rebuildLive()
+      this.notifyGraphic()
+    } else if (phase === 'move' && this.live) {
+      const first = this.live.points[0]!
+      // Aimant de fermeture : seulement une fois le minimum atteint, sinon un clic près
+      // du premier sommet en figerait une copie et la surface se toucherait elle-même.
+      this.snapping = g.closed && this.live.points.length - 1 >= g.minPoints && this.nearFirst(first, p)
+      this.live.points[this.live.points.length - 1] = this.snapping ? { ...first } : p
+      this.rebuildLive()
+    }
+    return true
+  }
+
+  private startGraphicLive(g: SymbolGraphicSpec, p: LatLng): void {
+    const kind: DrawTool = g.closed ? 'polygon' : 'line'
+    const base = this.defaultsFor?.(kind) ?? this.defaults
+    const st = g.style ?? {}
+    const symbol: ShapeSymbol = { key: g.key }
+    if (g.variant !== undefined) symbol.variant = g.variant
+    this.live = {
+      id: this.nextId(),
+      kind,
+      title: g.title,
+      points: [p, { ...p }],
+      color: st.color ?? base.color,
+      // Couleur de remplissage, opacité et motif du trait ne viennent PAS des réglages de l'outil :
+      // une ligne de phase sort pleine et à la couleur du catalogue, même si l'utilisateur
+      // a mis ses lignes en pointillé.
+      fillColor: st.fillColor ?? st.color ?? base.fillColor,
+      width: st.width ?? base.width,
+      fillOpacity: st.fillOpacity ?? base.fillOpacity,
+      strokeOpacity: st.strokeOpacity,
+      stroke: st.stroke ?? 'solid',
+      closed: g.closed,
+      tags: defaultTags(kind, symbol),
+      symbol,
+    }
+    this.mode = 'click'
   }
 
   /** Insère une forme et renvoie son id (généré si absent). */
@@ -1207,6 +1434,12 @@ export class DrawLayer implements Layer {
       return true
     }
     if (this.tool === 'select' || this.isEraseSelect()) return this.selection.escape()
+    // Graphique multi-points : Échap abandonne la pose entière, pas seulement ses points —
+    // sauf palette ouverte par-dessus : Échap la referme, elle, et la pose est gardée.
+    if (this.graphic) {
+      if (!this.graphicPaused) this.cancelSymbolGraphic()
+      return true
+    }
     if (this.live) {
       this.cancelLive()
       return true
@@ -1402,6 +1635,16 @@ export class DrawLayer implements Layer {
       if (phase !== 'move' || this.selection.marquee()) this.overlayDirty = true
       return consumed
     }
+    // Outil `symbol` : seule la pose multi-points capte le clic. Sans graphique armé, il
+    // n'y a rien à tracer — le clic tombait sinon dans le tracé au glisser générique et
+    // créait une forme `symbol` sans clé de catalogue.
+    if (this.tool === 'symbol') {
+      if (!this.graphic) return false
+      // Palette rouverte pendant la pose : le clic carte qui la referme ne pose pas de point
+      // (et ne valide rien par surprise près du dernier ou du premier point).
+      if (this.graphicPaused || !latLng) return true
+      return this.handleGraphic(this.graphic, phase, latLng, e.detail)
+    }
     if (!latLng) return true
     if (this.tool === 'erase') {
       if (phase === 'down') this.eraseAt(latLng)
@@ -1464,6 +1707,11 @@ export class DrawLayer implements Layer {
       this.selection.closeMarquee()
       return
     }
+    if (this.graphic) {
+      // Entrée sur un bouton de la palette ouverte n'est pas une validation de la pose.
+      if (!this.graphicPaused) this.finishSymbolGraphic()
+      return
+    }
     if (!this.live) return
     if (this.live.kind === 'polygon') {
       this.live.points.pop()
@@ -1524,6 +1772,9 @@ export class DrawLayer implements Layer {
     this.dropDrawing(this.live.id)
     this.live = null
     this.mode = 'idle'
+    // Points perdus (undo, import, changement de collection) : la barre de pose doit
+    // repartir de zéro, le graphique restant armé.
+    if (this.graphic) this.notifyGraphic()
   }
 
   /** Annule la dernière action (création, suppression, édition, style). */
@@ -1708,7 +1959,9 @@ export class DrawLayer implements Layer {
    * dessin ne peut jamais prendre.
    */
   private ownedTarget(d: Drawing): 'drawing' | 'measure' | 'symbol' {
-    if (d.kind === 'symbol') return 'symbol'
+    // `d.symbol` et non `kind === 'symbol'` : un graphique multi-points est une ligne
+    // ou un polygone, mais l'utilisateur l'a posé comme un symbole.
+    if (d.symbol) return 'symbol'
     return d.kind === 'measure' ? 'measure' : 'drawing'
   }
 
@@ -2059,6 +2312,8 @@ export class DrawLayer implements Layer {
     this.group.add(enu)
     this.meshes.set(d.id, enu)
     if (d.kind === 'measure') this.ensureLabel(d)
+    // Étiquette d'un graphique multi-points : posée une fois validé, pas pendant le tracé.
+    else if (d.symbol && !preview) this.ensureGraphicLabel(d)
   }
 
   private rebuildLive(): void {
@@ -2099,6 +2354,53 @@ export class DrawLayer implements Layer {
       this.labels.set(d.id, label)
     }
     label.textContent = this.formatDistance(this.measureLength(d.points))
+  }
+
+  /**
+   * Étiquette d'un graphique multi-points : nom du catalogue, et en dessous le nom propre
+   * de la forme (`title`, le commentaire saisi à la pose). Pastille à la couleur du trait,
+   * pour la relier à SA forme quand plusieurs se croisent.
+   */
+  private ensureGraphicLabel(d: Drawing): void {
+    let label = this.labels.get(d.id)
+    if (!label) {
+      label = document.createElement('div')
+      label.className = 'm3d-symgraphic-label'
+      this.overlay.appendChild(label)
+      this.labels.set(d.id, label)
+    }
+    const name = this.symbolLabel(d.symbol!.key)
+    label.textContent = d.title ? `${name}\n${d.title}` : name
+    label.style.setProperty('--m3d-symgraphic-color', d.color)
+  }
+
+  /**
+   * Point d'ancrage écran d'une étiquette : le barycentre pour une surface (le centre
+   * de la zone), le milieu du tracé pour une ligne, le sommet médian pour la règle
+   * (comportement historique). Écrit dans `anchorScratch` — appelé par frame.
+   */
+  private labelAnchor(d: Drawing): LatLng {
+    const pts = d.points
+    const n = pts.length
+    if (!d.symbol) return pts[Math.floor(n / 2)]!
+    const out = this.anchorScratch
+    if (d.closed) {
+      let lat = 0
+      let lng = 0
+      for (const p of pts) {
+        lat += p.lat
+        lng += p.lng
+      }
+      out.lat = lat / n
+      out.lng = lng / n
+      return out
+    }
+    if (n % 2 === 1) return pts[(n - 1) / 2]!
+    const a = pts[n / 2 - 1]!
+    const b = pts[n / 2]!
+    out.lat = (a.lat + b.lat) / 2
+    out.lng = (a.lng + b.lng) / 2
+    return out
   }
 
   /**
@@ -2240,6 +2542,12 @@ export class DrawLayer implements Layer {
   /** Curseur proche du 1er sommet à l'écran (≥3 sommets posés) → aimant de fermeture. */
   private nearFirst(first: LatLng, cur: LatLng): boolean {
     if (!this.live || this.live.points.length < 4) return false
+    return this.nearScreen(first, cur)
+  }
+
+  /** Deux points du tracé vivant à moins de `closeSnapPx` l'un de l'autre à l'écran. */
+  private nearScreen(first: LatLng, cur: LatLng): boolean {
+    if (!this.live) return false
     const h = this.heightFor(this.live)
     const a = this.toScreen(first, h)
     const b = this.toScreen(cur, h)
@@ -2262,7 +2570,7 @@ export class DrawLayer implements Layer {
         }
         continue
       }
-      const mid = d.points[Math.floor(d.points.length / 2)]!
+      const mid = this.labelAnchor(d)
       // camScratch réutilisé : pas d'allocation Vector3 par label et par frame
       // (`toScreen`, l'autre utilisateur du scratch, n'est jamais appelé ici).
       const world = this.projection.latLngToWorld(mid, this.camScratch, this.heightFor(d))
@@ -2403,6 +2711,8 @@ export class DrawLayer implements Layer {
     // puis débranche le registre (consumer + abonnement prune).
     this.externalSelectables?.apply(new Set())
     this.setExternalSelectables(null)
+    // Pose en cours abandonnée : sa barre ne doit pas survivre au core.
+    this.cancelSymbolGraphic()
     for (const d of [...this.drawings]) this.dropDrawing(d.id)
     this.cancelLive()
     this.drawings = []

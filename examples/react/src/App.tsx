@@ -24,6 +24,9 @@ import {
   shapesLayer,
   useBuildingEnrichment,
 } from '@pasquelin/map3d'
+// Entrée à part : la lib n'importe plus rien de Cesium d'elle-même. Qui veut les tuiles
+// photoréalistes par Cesium ion importe cette entrée — et elle seule en porte le poids.
+import { cesiumIon } from '@pasquelin/map3d/cesium-ion'
 import { toCanvas } from 'html-to-image'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -448,11 +451,18 @@ export function App() {
         // un uuid qu'on rattache à la forme via `meta`, en `silent` pour ne pas
         // relancer un cycle d'events.
         onShapeAdd: (s) => {
-          console.log('[draw] + forme', s.id, s.kind, s.points.length, 'pts')
+          // `s.symbol` : symbole du catalogue — icône déposée (`kind: 'symbol'`) ou graphique
+          // tactique multi-points posé clic par clic depuis la palette (ligne ou polygone).
+          console.log('[draw] + forme', s.id, s.kind, s.points.length, 'pts', s.symbol?.key ?? '')
           const uuid = `zone-${s.id}`
           // `title` est un champ de la forme (pas de `meta`) : c'est lui qui la
-          // rend cherchable sous la rubrique « Dessins », dès qu'elle est tracée.
-          map.current?.drawing?.updateShape(s.id, { title: `Zone ${s.kind} ${s.id}`, meta: { uuid } }, { silent: true })
+          // rend cherchable sous la rubrique « Dessins », dès qu'elle est tracée. Un nom
+          // déjà saisi (commentaire d'un graphique multi-points) est conservé.
+          map.current?.drawing?.updateShape(
+            s.id,
+            { title: s.title ?? `Zone ${s.kind} ${s.id}`, meta: { uuid } },
+            { silent: true },
+          )
           console.log('[draw]   uuid rattaché :', map.current?.drawing?.getShape(s.id)?.meta)
         },
         onShapeUpdate: (s) => console.log('[draw] ~ forme', s.id, s.meta),
@@ -537,7 +547,9 @@ export function App() {
           style={{ flex: '1 1 0%', width: 'auto', minWidth: 0 }}
           theme={theme}
           googleMapsApiKey={GOOGLE_MAPS_KEY || undefined}
-          cesiumIonToken={CESIUM_ION_TOKEN || undefined}
+          // Appel en ligne assumé : la carte ne se remonte que si la `key` de la source change.
+          // Sans token, `cesiumIon` ne rend aucune source — globe de repli, ou Google par clé.
+          tileset3d={cesiumIon({ token: CESIUM_ION_TOKEN })}
           center={PARIS}
           zoom={14}
           // Le cas d'usage type : gater un cadrage sur la disponibilité de la carte.

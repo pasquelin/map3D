@@ -41,6 +41,7 @@ export const FOLDER_LABELS: Readonly<Record<string, string>> = {
   'interaction.spiderfy': 'Éclatement en éventail',
   'interaction.clusterOpenZoom': 'Ouverture d’un cluster',
   'interaction.symbols': 'Symboles',
+  'interaction.symbols.graphic': 'Graphiques multi-points',
   'interaction.shortcuts': 'Raccourcis clavier',
   'interaction.shortcuts.controls': 'Navigation',
   'interaction.shortcuts.navigate': 'Déplacement au clavier',
@@ -234,7 +235,6 @@ export const CONFIG_LABELS: Readonly<Record<string, string>> = {
   'providers.buildings.staleFrames': 'frames hors vue avant abandon',
 
   'providers.buildings.pickFields': 'attributs remontés au clic',
-  'providers.tiles3d.cesiumIonAssetId': 'asset Cesium Ion',
   'providers.tiles3d.hideVolumeWhenClamped': 'masquer la 3D si vue non couverte',
   'providers.tiles3d.volumeFadeMs': 'durée du fondu (ms)',
   'providers.symbols.cacheMaxEntries': 'cache de vignettes',
@@ -280,6 +280,8 @@ export const CONFIG_LABELS: Readonly<Record<string, string>> = {
   'interaction.clusterOpenZoom.max': 'marge au-delà du plafond',
   'interaction.symbols.sizePx': 'taille posée (px)',
   'interaction.symbols.previewSizePx': 'taille en palette (px)',
+  'interaction.symbols.graphic.width': 'épaisseur du trait (px)',
+  'interaction.symbols.graphic.fillOpacity': 'opacité du remplissage',
 
   // ── interaction.shortcuts ──────────────────────────────────────────────────
   'interaction.shortcuts.controls.north': 'nord et vue du dessus',

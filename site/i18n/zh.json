@@ -10,7 +10,8 @@
   "head": {
     "title": "map3d — 面向 React 的实时三维地图库",
     "description": "面向 React 的实时三维地图库：照片级真实感地球、DOM 标记与聚合、绘图编辑器、随视口加载的实时数据。",
-    "ogDescription": "一个由 React 挂载后便自行运转的命令式 Three.js 引擎。照片级地球、DOM 标记、绘图编辑器、实时数据。"
+    "ogDescription": "一个由 React 挂载后便自行运转的命令式 Three.js 引擎。照片级地球、DOM 标记、绘图编辑器、实时数据。",
+    "ogImageAlt": "塞纳河沿岸巴黎市中心的 3D 地图，带有绘制的区域和聚合的标记，左侧是绘图工具栏，右侧是地图控件。"
   },
   "nav": {
     "demos": "演示",
@@ -53,7 +54,7 @@
     "reactName": "指挥调度面板",
     "reactText": "一张三维地图：按严重程度聚合并随视图移动重新拉取的告警、被相机跟随的动画目标、区域、完整的绘图编辑器、明暗主题切换，以及一套霓虹备选主题。",
     "reactShotAlt": "React 演示：绘图编辑器、框选与实时标记列表",
-    "reactNote": "发布时未附带 Cesium Ion 令牌，因此打开的是自托管底图 —— 其余功能一切正常。若需照片级地球，请克隆仓库，设置 <code>VITE_CESIUM_ION_TOKEN</code>，并将 <code>providers.tiles3d.provider</code> 改为 <code>external</code>。",
+    "reactNote": "发布时未附带 Cesium ion 令牌，因此打开的是自托管底图 —— 其余功能一切正常。若需照片级地球，请克隆仓库，设置 <code>VITE_CESIUM_ION_TOKEN</code>，并将 <code>providers.tiles3d.provider</code> 改为 <code>external</code>。",
     "reactCta": "打开演示"
   },
   "gallery": {
@@ -84,7 +85,7 @@
     "title": "开箱即有",
     "lede": "每一层界面 —— 工具栏、控件、搜索、坐标网格、聚合 —— 都挂载在 <code>&lt;Map&gt;</code> 内部，由配置驱动。你只需要提供数据。",
     "tilesName": "照片级三维，平面二维",
-    "tilesText": "通过 Cesium Ion 接入 Google Photorealistic 3D Tiles；未设置令牌时退回椭球地球；二维底图可来自 Google，也可来自你自己的 XYZ 服务器。",
+    "tilesText": "直接接入 Google Photorealistic 3D Tiles，或经由可选的 Cesium ion 入口接入，并以椭球地球作为后备；二维底图可来自 Google，也可来自你自己的 XYZ 服务器。",
     "markersName": "DOM 标记与聚合",
     "markersText": "真实的 DOM 节点，原生 hover、焦点与 CSS 动画。节点复用，并在单次 <code>translate3d</code> 中写入；移动中的目标是滑动，而不是被重建。",
     "drawingName": "绘图编辑器",
@@ -109,7 +110,8 @@
     "changelog": "更新日志",
     "legal": "© Alban Pasquelin —— 依据 <a href=\"https://github.com/pasquelin/map3D/blob/main/LICENSE\">PolyForm Noncommercial 1.0.0</a> 发布。商业使用需另行取得许可。",
     "eula": "使用条款",
-    "notices": "第三方声明"
+    "notices": "第三方声明",
+    "authorHref": "https://www.pasquelin.com/en/"
   },
   "tooling": {
     "eyebrow": "实际运行",

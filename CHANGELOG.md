@@ -16,6 +16,134 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 - **README** : badges npm (version, téléchargements) et statut CI, plus une section
   « Contributing » qui pointe les fichiers ci-dessus, le changelog et les releases.
 
+## [0.8.0] — 2026-12-03
+
+### Ajouté
+
+- **Graphiques tactiques multi-points** (lignes de phase, limites, périmètres, zones
+  d'intervention, objectifs… — les entrées `multiPoint` du catalogue, 11 dans
+  `MILSYM_CATALOG`). Ils ne sont plus « bientôt disponibles » : un **clic** dans la palette
+  arme la pose, chaque clic sur la carte ajoute un point de contrôle, Entrée / double-clic /
+  « Valider » terminent dès que `minPoints` est atteint, Échap / « Annuler » abandonnent.
+  Une barre de pose (montée par `<DrawLayer>`) affiche l'avancement et un champ nom /
+  commentaire. Le résultat est une forme `line` (ou `polygon` fermée et remplie si
+  `minPoints ≥ 3`) porteuse de `symbol: { key, variant }` : édition par sommets,
+  déplacement, `Suppr`, gomme, undo/redo, GeoJSON et events par forme viennent des formes.
+  Étiquette au centre (nom traduit du catalogue + `title`). Cf. `docs/*/SYMBOLS.md § 8`.
+  - `useDrawing().symbols` : `graphic`, `startGraphic(key)`, `finishGraphic()`,
+    `cancelGraphic()`, `setGraphicTitle(title)` ; `count` compte aussi les graphiques.
+  - Core `DrawLayer` : `startSymbolGraphic(spec)`, `finishSymbolGraphic()`,
+    `cancelSymbolGraphic()`, `symbolGraphicState()`, `setSymbolGraphicTitle()`, `setSymbolGraphicPaused()`,
+    `onSymbolGraphicChange`, `setSymbolLabel()`, `symbolCount()`. Types exportés
+    `SymbolGraphicSpec`, `SymbolGraphicState`.
+  - Config `interaction.symbols.graphic` (`width: 3`, `fillOpacity: 0.1`).
+  - Libellés `symbols.graphicInstructions`, `graphicProgress`, `graphicTitle`,
+    `graphicFinish`, `graphicCancel`.
+
+### Modifié
+
+- **`labels.symbols.multiPointHint`** ne dit plus « bientôt disponible » mais la consigne
+  de pose (`'Cliquez, puis tracez point par point sur la carte'`). Une application qui
+  l'avait surchargé garde son texte.
+- **Une forme porteuse de `symbol` est un symbole, quel que soit son `kind`** : tags par
+  défaut `['symbol', <clé>]` et cible de gomme `config.erase.targets.symbol` (auparavant
+  réservés à `kind: 'symbol'`).
+- **Un appui consommé par un outil n'émet plus de `click` carte au relâché**, même si
+  l'outil a rendu la main entre les deux (`MapEngine`). C'est le cas d'un graphique
+  multi-points validé par un double-clic : l'outil se relâche à l'appui, et l'hôte recevait
+  le relâché comme un clic carte (désélection, ouverture de fiche…).
+- **Outil `symbol` sans pose armée** (touche `Y` seule) : il ne capte plus les clics de la
+  carte et se relâche aussitôt. Il traçait auparavant une forme `kind: 'symbol'` sans clé
+  de catalogue.
+
+- **Vitrine : la carte « 3D photoréaliste, 2D à plat » suit la 0.7.0** (`caps.tilesText`,
+  `site/i18n/`, 15 langues) : elle cite les deux voies vers les tuiles photoréalistes — Google
+  en direct, ou Cesium ion par son point d'entrée optionnel — et présente le globe ellipsoïde
+  comme leur repli, sans plus parler de token. Graphie « Cesium ion » dans tous les
+  dictionnaires.
+
+### Corrigé
+
+- **Tests : la suite passe sous Node ≥ 25** (`vitest.config.ts`). Node y expose son propre
+  `localStorage` global, `undefined` sans `--localstorage-file`, qui empêchait vitest de poser
+  celui de jsdom : 73 tests du stockage (`catalog/store`, `TemplateRegistry`,
+  `PluginRegistry`) tombaient sur `undefined`. Les workers démarrent désormais avec
+  `--no-experimental-webstorage`, drapeau connu aussi de Node 22.
+
+- **Docs : le registre des plugins officiels annonce la plage `map3d` des plugins 0.1.2**
+  (§ 13 de `docs/fr/PLUGINS.md` et `docs/en/PLUGINS.md`, `llms-full.txt`) : `>=0.2.0 <0.8.0`
+  au lieu de `>=0.1.0 <0.2.0`, jamais relevée. Le registre dit aussi quand le mettre à jour :
+  à chaque nouvelle mineure de `map3d`, une fois les plugins vérifiés contre elle.
+
+## [0.7.0] — 2026-11-18
+
+**Rupture 0.x** : le cœur n'importe plus rien de Cesium. Cesium ion reste disponible, par une
+entrée à part que l'application importe elle-même.
+
+### ⚠️ Rupture — Cesium ion sort du cœur : `cesiumIonToken` devient `tileset3d={cesiumIon(…)}`
+
+`MapEngine` importait `CesiumIonAuthPlugin` de `3d-tiles-renderer` en dur : toute application
+embarquait le greffon et l'adresse `api.cesium.com`, **même sans jamais fournir de token**.
+Mesuré sur une application Vite 8 de production qui n'affiche que la carte : 1 occurrence de
+`api.cesium.com` et 3 de `CesiumIonAuthPlugin` en 0.6.0, **0 et 0** désormais (−47,6 Ko
+minifiés) ; les mêmes chaînes reviennent dès que l'entrée Cesium est importée.
+
+**Migrer, en trois lignes :**
+
+```diff
++ import { cesiumIon } from '@pasquelin/map3d/cesium-ion'
+- <Map cesiumIonToken={TOKEN} cesiumIonAssetId="2275207" … />
++ <Map tileset3d={cesiumIon({ token: TOKEN, assetId: '2275207' })} … />   // `assetId` facultatif
+```
+
+Une application qui ne passait ni `cesiumIonToken` ni `cesiumIonAssetId` n'a **rien à changer**.
+
+- **Token facultatif** : il se passe tel quel. Sans jeton (absent ou vide), `cesiumIon()` rend
+  `undefined` et la carte garde la clé Google ou le globe de repli, comme le faisait
+  `cesiumIonToken` absent.
+- **React Server Components** (Next App Router) : `cesiumIonToken` était une chaîne, la source
+  porte une fonction. `cesiumIon()` s'appelle donc dans un composant client (`'use client'`).
+
+### Ajouté
+
+- **Entrée `@pasquelin/map3d/cesium-ion`** (`exports` du paquet, dans les mêmes formats que
+  l'entrée principale ; `typesVersions` pour les hôtes TypeScript en `moduleResolution: node`) :
+  `cesiumIon({ token, assetId? })` rend la source à passer à `<Map tileset3d>` (`undefined`
+  sans jeton), et `CESIUM_ION_DEFAULT_ASSET_ID` (`'2275207'`, Google Photorealistic 3D Tiles)
+  est le défaut d'un `assetId` absent ou vide. Elle seule importe le greffon Cesium ion ; rien
+  du cœur ne l'importe.
+- **`<Map tileset3d>` / `MapEngineOptions.tileset3d`** et le contrat **`Tileset3dSource`**
+  (`{ key, attach(tiles) }`, exporté par l'entrée principale) : la source des tuiles 3D
+  photoréalistes est fournie par l'hôte, lue au montage. Pour le volume elle **prime sur
+  `googleMapsApiKey`**, comme le token Ion primait — la clé garde le fond 2D, le trafic, les
+  lieux et le routage. La carte se remonte quand la `key` de la source change (jeton, asset),
+  pas à chaque render. Un hôte peut écrire sa propre source : `attach` est rappelé à chaque
+  moteur, le greffon s'y crée.
+- **Docs** : [TILES.md § 7](docs/fr/TILES.md#7-le-volume-photoréaliste--sa-source) (FR + EN) —
+  brancher Cesium ion, écrire sa source.
+
+### Retiré
+
+- **`cesiumIonToken` et `cesiumIonAssetId`** — props de `<Map>` et options de `MapEngine` —,
+  sans alias de transition : le type les refuse. Remplacées par `tileset3d` (ci-dessus).
+- **`providers.tiles3d.cesiumIonAssetId`** (`MapConfig`, `defaultConfig`) : l'asset se passe à
+  `cesiumIon({ assetId })`. Une config qui le fournissait ne casse pas au merge, mais le type
+  ne l'accepte plus et plus rien ne le lit.
+
+### Modifié
+
+- **Exemple React** : `VITE_CESIUM_ION_TOKEN` passe par la nouvelle entrée
+  (`tileset3d={cesiumIon({ token })}`) ; le réglage « asset Cesium Ion » du banc d'essai
+  disparaît avec la clé de config.
+- **Inchangé** : les tuiles Google en direct (`googleMapsApiKey`), le globe de repli, le
+  fournisseur interne et `providers.tiles3d.provider`.
+
+### Corrigé
+
+- **Docs** : le tableau des capacités de TILES.md § 4 annonçait le bouton « 3D » masqué en
+  `external` avec une clé Google sans token Ion. Le moteur fait l'inverse — la clé sert les
+  Photorealistic 3D Tiles en direct, donc le bouton est proposé ; la ligne le dit.
+
 ## [0.6.0] — 2026-09-02
 
 Version d'audit : une passe complète sur le rendu, la robustesse réseau, la couche React,

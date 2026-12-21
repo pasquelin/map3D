@@ -20,6 +20,8 @@ on:
       - 'examples/**'
       - 'scripts/**'
       - 'repo.config.json'
+      - 'llms.txt'
+      - 'llms-full.txt'
       - 'package.json'
       - 'pnpm-lock.yaml'
       - '.github/workflows/pages.yml'
@@ -32,6 +34,8 @@ on:
       - 'examples/**'
       - 'scripts/**'
       - 'repo.config.json'
+      - 'llms.txt'
+      - 'llms-full.txt'
       - 'package.json'
       - 'pnpm-lock.yaml'
       - '.github/workflows/pages.yml'
@@ -53,10 +57,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # Tout l'historique, et pas le seul dernier commit : `site/build.mjs` date chaque langue
+      # (`<lastmod>` du sitemap, `dateModified` du JSON-LD) par son dernier commit. Sur un clone
+      # superficiel toutes les pages prendraient la date du push.
       - name: Récupérer la librairie
         uses: actions/checkout@v7
         with:
           path: map3D
+          fetch-depth: 0
 
       - name: Récupérer les plugins (dépôt public séparé)
         uses: actions/checkout@v7

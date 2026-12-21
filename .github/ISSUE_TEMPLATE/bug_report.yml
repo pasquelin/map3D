@@ -48,8 +48,8 @@ body:
     attributes:
       label: Basemap in use
       options:
-        - Google Photorealistic 3D Tiles (Cesium Ion token set)
-        - Ellipsoid globe fallback (no token)
+        - Google Photorealistic 3D Tiles (Google key or Cesium ion token set)
+        - Ellipsoid globe fallback (no 3D source)
         - Flat 2D — Google
         - Flat 2D — self-hosted XYZ
         - Not relevant
