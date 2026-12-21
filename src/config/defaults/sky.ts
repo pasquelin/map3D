@@ -15,4 +15,7 @@ export const skyDefaults: SkyConfig = {
   fade: { start: 500_000, end: 90_000 },
   // 0 = heure de montage, figée (cf. SkyConfig.date).
   date: 0,
+  sunset: 1,
+  // Lune trois fois plus grande que nature : à taille réelle elle ferait quelques pixels.
+  night: { glow: 1, moon: 1, moonSize: 3 },
 }

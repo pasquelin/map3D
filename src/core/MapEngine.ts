@@ -106,7 +106,7 @@ export type MapEngineOptions = {
   /**
    * Couleur du voile de distance en mode piéton (`theme.globe.hazeColor`). Lue au montage,
 
-   * comme `oceanColor` — voir `applyPedestrianView` pour ce qu'elle corrige.
+   * comme `oceanColor` — voir `renderFrame` pour ce qu'elle corrige.
    */
   hazeColor?: string
   /**
@@ -696,7 +696,7 @@ export class MapEngine {
     this.projection.setConfig(this.config)
     this.navKeys = new NavKeys(this.config.interaction.shortcuts.navigate)
     this.googleMapsApiKey = opts.googleMapsApiKey
-    if (opts.hazeColor) this.hazeColor = opts.hazeColor
+    if (opts.hazeColor) this.hazeColor.set(opts.hazeColor)
     const tagKey = opts.tagStorageKey === undefined ? this.config.data.storageKeys.tagFilter : opts.tagStorageKey
     this.tags = new TagFilter(tagKey)
     /**
@@ -1290,10 +1290,8 @@ export class MapEngine {
    * caméra sur ce qu'ils attendent, d'où une reprise sans à-coup.
    */
   private savedOrbitPose: { pos: THREE.Vector3; quat: THREE.Quaternion } | null = null
-  /** Scratch de lecture de la couleur de fond (source du brouillard) — jamais alloué à chaud. */
-  private readonly fogColor = new THREE.Color()
   /** Voile de distance du mode piéton (`theme.globe.hazeColor`), lu au montage. */
-  private readonly hazeColor: string = defaultTheme.globe.hazeColor
+  private readonly hazeColor = new THREE.Color(defaultTheme.globe.hazeColor)
 
   /** Type de carte affiché — cf. `MapMode` : 'plan' = carte plate, '3d' = volume. */
   private mapMode: MapMode = '3d'
@@ -1838,29 +1836,14 @@ export class MapEngine {
     this.threeCamera.near = v.near
     this.threeCamera.far = v.far
     this.threeCamera.updateProjectionMatrix()
-    /**
-     * Le décor doit se dissoudre dans ce qu'on voit DERRIÈRE lui.
-     *
-     * ⚠️ C'était le fond du canvas (`getClearColor`), au motif qu'il était « la même source
-     * que le fond réellement peint ». Ce n'est plus vrai : le ciel atmosphérique se peint au
-     * plan far (`Sky` force `gl_Position.z = gl_Position.w`), donc DEVANT ce fond. Les
-     * façades situées entre `fogStartMeters` et `viewDistanceMeters` s'estompaient vers un
-     * fond clair sur un ciel bleu, et comme elles sont toutes à la même hauteur apparente à
-     * cette distance, leur bande blanchie dessinait une BARRE HORIZONTALE nette à hauteur
-     * d'horizon.
-     *
-     * Ciel éteint, le fond redevient ce qu'on voit derrière : il reprend son rôle.
-     */
-    if (this.sky.active) this.fogColor.set(this.hazeColor)
-    else this.renderer.getClearColor(this.fogColor)
     const fog = this.scene.fog
     if (fog instanceof THREE.Fog) {
-      fog.color.copy(this.fogColor)
       fog.near = v.fogNear
       fog.far = v.fogFar
       return
     }
-    this.scene.fog = new THREE.Fog(this.fogColor.getHex(), v.fogNear, v.fogFar)
+    // Couleur provisoire : `renderFrame` la pose avant chaque rendu.
+    this.scene.fog = new THREE.Fog(0x000000, v.fogNear, v.fogFar)
     this.refreshFogMaterials()
   }
 
@@ -2878,6 +2861,25 @@ export class MapEngine {
     // Ciel : étoiles recalées sous le far courant, puis fondu + orientation du dome
     // (sortie tôt et gratuite en vue globe).
     this.sky.update(this.config.sky, state)
+    /**
+     * Brume du mode piéton : le décor doit se dissoudre dans ce qu'on voit DERRIÈRE lui,
+     * donc suivre l'heure du ciel.
+     *
+     * ⚠️ C'était le fond du canvas (`getClearColor`), au motif qu'il était « la même source
+     * que le fond réellement peint ». Ce n'est plus vrai : le ciel atmosphérique se peint au
+     * plan far (`Sky` force `gl_Position.z = gl_Position.w`), donc DEVANT ce fond. Les
+     * façades situées entre `fogStartMeters` et `viewDistanceMeters` s'estompaient vers un
+     * fond clair sur un ciel bleu, et comme elles sont toutes à la même hauteur apparente à
+     * cette distance, leur bande blanchie dessinait une BARRE HORIZONTALE nette à hauteur
+     * d'horizon.
+     *
+     * Ciel éteint, le fond redevient ce qu'on voit derrière : il reprend son rôle.
+     */
+    const fog = this.scene.fog
+    if (fog) {
+      if (this.sky.active) this.sky.tintHaze(fog.color.copy(this.hazeColor))
+      else this.renderer.getClearColor(fog.color)
+    }
     this.renderer.render(this.scene, this.threeCamera)
     // Signature « map3D » : peinte APRÈS la carte, dans les mêmes pixels (insensible au
     // CSS/DOM de l'hôte). Coupe puis restaure `autoClear` en interne. L'interrupteur
