@@ -6,6 +6,8 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+## [0.10.0] — 2026-12-21
+
 ### Ajouté
 
 - **Voie lactée et vraies constellations** : la carte du ciel profond de la NASA et les 6 331 étoiles
