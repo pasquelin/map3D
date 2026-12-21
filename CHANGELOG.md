@@ -6,6 +6,21 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+### Ajouté
+
+- **Vraie nuit** : les étoiles restent visibles jusqu'au sol, et la lune apparaît à sa position et
+  sa phase réelles, avec sa lueur. Réglages : `sky.night.glow`, `sky.night.moon`, `sky.night.moonSize`.
+- **Lever et coucher du soleil** : orange, rose et mauve selon la hauteur du soleil et la direction du
+  regard, nuages teintés compris. Réglage : `sky.sunset`.
+
+### Corrigé
+
+- **Ciel noir caméra inclinée** : de nuit, l'atmosphère se peignait en noir opaque et cachait les étoiles.
+- **Ciel gris uni en altitude ou face au soleil** : le dégradé se mesure depuis l'horizon visible, et la
+  lumière n'est plus coupée net.
+- **Brume du mode piéton** : elle suit l'heure du ciel, au lieu de rester claire sur la nuit.
+- **Nuages étirés en bandes** : ils se projettent sur le plan du lieu regardé.
+
 ## [0.8.1] — 2026-12-21
 
 ### Ajouté

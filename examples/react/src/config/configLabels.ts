@@ -80,6 +80,7 @@ export const FOLDER_LABELS: Readonly<Record<string, string>> = {
   sky: 'Ciel',
   'sky.clouds': 'Nuages',
   'sky.fade': 'Fondu (altitude)',
+  'sky.night': 'Nuit',
   pedestrian: 'Mode piéton',
   'pedestrian.collision': 'Collision',
   'pedestrian.placement': 'Placement',
@@ -464,6 +465,10 @@ export const CONFIG_LABELS: Readonly<Record<string, string>> = {
   'sky.fade.start': 'apparition (m)',
   'sky.fade.end': 'plein ciel (m)',
   'sky.date': 'instant du soleil (0 = maintenant)',
+  'sky.sunset': 'couleurs du coucher',
+  'sky.night.glow': 'lueur de nuit',
+  'sky.night.moon': 'éclat de la lune',
+  'sky.night.moonSize': 'taille de la lune (1 = réelle)',
 
   // ── mode piéton ────────────────────────────────────────────────────────────
   'pedestrian.eyeHeightMeters': 'hauteur des yeux (m)',
