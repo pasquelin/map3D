@@ -6,6 +6,8 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+## [0.9.0] — 2026-12-21
+
 ### Ajouté
 
 - **Vraie nuit** : les étoiles restent visibles jusqu'au sol, et la lune apparaît à sa position et
