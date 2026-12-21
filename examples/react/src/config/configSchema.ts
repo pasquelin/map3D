@@ -589,7 +589,7 @@ export function encodeLeaf(leaf: Leaf, value: unknown): number | boolean | strin
  * Valeur bindée → valeur de config. `undefined` = clé à NE PAS écrire (optionnelle
  * laissée au défaut, ou JSON invalide qu'on refuse plutôt que d'écrire un objet faux).
  */
-export function decodeLeaf(leaf: Leaf, raw: unknown): unknown {
+function decodeLeaf(leaf: Leaf, raw: unknown): unknown {
   switch (leaf.kind) {
     case 'accel':
       return typeof raw === 'string' ? decodeAccel(raw) : false

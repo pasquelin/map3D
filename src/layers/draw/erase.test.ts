@@ -22,6 +22,13 @@ function makeLayer(): DrawLayer {
   return new DrawLayer(new THREE.Group(), new Projection(), document.createElement('div'), DEFAULTS)
 }
 
+/** Garde chaque résultat émis par la gomme de `layer`. */
+function recordErased(layer: DrawLayer): EraseResult[] {
+  const erased: EraseResult[] = []
+  layer.onErase = (r) => erased.push(r)
+  return erased
+}
+
 /** `config` complet avec une catégorie de gomme désactivée. */
 function withTarget(key: keyof MapConfig['erase']['targets'], value: boolean): MapConfig {
   return { ...defaultConfig, erase: { targets: { ...defaultConfig.erase.targets, [key]: value } } }
@@ -53,8 +60,7 @@ describe('DrawLayer.eraseSymbol — gomme ponctuelle d’un symbole', () => {
     const layer = makeLayer()
     layer.setConfig(withTarget('symbol', false))
     const id = layer.placeSymbol('sugpewrh--------', { lat: 48.85, lng: 2.35 })
-    const erased: EraseResult[] = []
-    layer.onErase = (r) => erased.push(r)
+    const erased = recordErased(layer)
 
     layer.eraseSymbol(id)
 
@@ -66,8 +72,7 @@ describe('DrawLayer.eraseSymbol — gomme ponctuelle d’un symbole', () => {
     const layer = makeLayer()
     const id = layer.placeSymbol('sugpewrh--------', { lat: 48.85, lng: 2.35 })
     layer.setLocked([id], true)
-    const erased: EraseResult[] = []
-    layer.onErase = (r) => erased.push(r)
+    const erased = recordErased(layer)
 
     layer.eraseSymbol(id)
 
@@ -127,8 +132,7 @@ describe('DrawLayer.clear — « Tout effacer » a le périmètre de la gomme', 
     reg.register(hostProvider('shape', ['z1']))
     layer.setErasables(reg)
     const id = layer.addShape({ kind: 'line', points: POINTS, style: {} })!
-    const erased: EraseResult[] = []
-    layer.onErase = (r) => erased.push(r)
+    const erased = recordErased(layer)
 
     layer.clear()
 
@@ -147,8 +151,7 @@ describe('DrawLayer.clear — « Tout effacer » a le périmètre de la gomme', 
     layer.setErasables(reg)
     layer.setConfig(withTarget('path', false))
     const symbolId = layer.placeSymbol('sugpewrh--------', { lat: 48.85, lng: 2.35 })
-    const erased: EraseResult[] = []
-    layer.onErase = (r) => erased.push(r)
+    const erased = recordErased(layer)
 
     layer.clear()
 
@@ -171,8 +174,7 @@ describe('DrawLayer.clear — « Tout effacer » a le périmètre de la gomme', 
 
   it('n’émet rien quand il n’y a rien à effacer', () => {
     const layer = makeLayer()
-    const erased: EraseResult[] = []
-    layer.onErase = (r) => erased.push(r)
+    const erased = recordErased(layer)
 
     layer.clear()
 

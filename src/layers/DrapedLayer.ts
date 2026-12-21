@@ -142,6 +142,32 @@ export abstract class DrapedLayer<TItem, TDrape extends Drape<TItem> = Drape<TIt
     return best
   }
 
+  /**
+   * Objet drapé le plus proche d'un point écran, à moins de `tolPx`, ou `null`. `pointsOf`
+   * rend `null` pour un objet qui ne se sélectionne pas.
+   */
+  protected nearestDrape(
+    screenX: number,
+    screenY: number,
+    tolPx: number,
+    pointsOf: (d: TDrape) => readonly LatLng[] | null,
+  ): TDrape | null {
+    const camera = this.lastCamera
+    if (this.drapes.length === 0 || !camera || !this.projection.isReady()) return null
+    let best: TDrape | null = null
+    let bestDistance = tolPx
+    for (const d of this.drapes) {
+      const points = pointsOf(d)
+      if (!points) continue
+      const dist = this.polylineDistancePx(points, this.heightOf(d), camera, screenX, screenY, bestDistance)
+      if (dist < bestDistance) {
+        bestDistance = dist
+        best = d
+      }
+    }
+    return best
+  }
+
   setConfig(config: MapConfig): void {
     this.config = config
   }

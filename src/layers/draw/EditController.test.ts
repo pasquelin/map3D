@@ -120,6 +120,14 @@ function makeHost(frame: EnuFrame, drawings: Drawing[]): EditHost {
 
 const locals = (frame: EnuFrame, d: Drawing): Pt[] => d.points.map((p) => frame.local(p))
 
+/** Un seul rectangle de 10 m × 10 m, coin bas-gauche sur l'ancre, et son contrôleur. */
+function setupRect() {
+  const { projection, frame } = setup()
+  const rect = makeRect(frame, 'r1', 10, 10)
+  const ctrl = new EditController(projection, makeHost(frame, [rect]))
+  return { frame, rect, ctrl }
+}
+
 describe('EditController — déplacement (move, sans Maj)', () => {
   it('translate tous les sommets du même vecteur (curseur final − curseur initial)', () => {
     const { projection, frame } = setup()
@@ -189,9 +197,7 @@ describe('EditController — rotation (move + Maj)', () => {
   })
 
   it('rotating vaut vrai seulement pendant un geste move + Maj', () => {
-    const { projection, frame } = setup()
-    const rect = makeRect(frame, 'r1', 10, 10)
-    const ctrl = new EditController(projection, makeHost(frame, [rect]))
+    const { frame, ctrl } = setupRect()
     ctrl.beginMove(frame.toLatLng({ x: 0, z: 0 }))
     expect(ctrl.rotating).toBe(false)
     ctrl.move(frame.toLatLng({ x: 1, z: 1 }), true)
@@ -203,9 +209,7 @@ describe('EditController — rotation (move + Maj)', () => {
 
 describe('EditController — redimensionnement (scale)', () => {
   it('poignée de coin (u=1,v=1) : facteur = (curseur − ancrage-opposé) / (poignée − ancrage), lu en EditController.ts:167-168', () => {
-    const { projection, frame } = setup()
-    const rect = makeRect(frame, 'r1', 10, 10)
-    const ctrl = new EditController(projection, makeHost(frame, [rect]))
+    const { frame, rect, ctrl } = setupRect()
     // Poignée (1,1) = coin (10,10) ; ancrage opposé (au=0,av=0) = coin (0,0).
     ctrl.beginScale(frame.toLatLng({ x: 10, z: 10 }), { u: 1, v: 1 })
     // Curseur amené en (20,20) : su = (20-0)/(10-0) = 2, sv = idem = 2 → homothétie ×2
@@ -220,9 +224,7 @@ describe('EditController — redimensionnement (scale)', () => {
   })
 
   it('poignée d’arête (u=0.5,v=1) : un seul axe bouge, l’autre reste figé à facteur 1', () => {
-    const { projection, frame } = setup()
-    const rect = makeRect(frame, 'r1', 10, 10)
-    const ctrl = new EditController(projection, makeHost(frame, [rect]))
+    const { frame, rect, ctrl } = setupRect()
     // Poignée milieu du bord Nord (u=0.5, v=1) = (5,10).
     ctrl.beginScale(frame.toLatLng({ x: 5, z: 10 }), { u: 0.5, v: 1 })
     // sv = (16-0)/(10-0) = 1.6 ; su reste 1 (h.u === 0.5).
@@ -237,9 +239,7 @@ describe('EditController — redimensionnement (scale)', () => {
   })
 
   it('Maj + poignée de coin : homothétie, le facteur dominant s’applique aux deux axes (EditController.ts:169-174)', () => {
-    const { projection, frame } = setup()
-    const rect = makeRect(frame, 'r1', 10, 10)
-    const ctrl = new EditController(projection, makeHost(frame, [rect]))
+    const { frame, rect, ctrl } = setupRect()
     ctrl.beginScale(frame.toLatLng({ x: 10, z: 10 }), { u: 1, v: 1 })
     // su = (30-0)/10 = 3, sv = (14-0)/10 = 1.4 → |su-1|=2 > |sv-1|=0.4 → sv devient su = 3.
     ctrl.move(frame.toLatLng({ x: 30, z: 14 }), true)
@@ -250,9 +250,7 @@ describe('EditController — redimensionnement (scale)', () => {
   })
 
   it('clampScale : facteur nul (curseur ramené pile sur l’ancrage opposé) clampé au plancher `minScale`, jamais 0', () => {
-    const { projection, frame } = setup()
-    const rect = makeRect(frame, 'r1', 10, 10)
-    const ctrl = new EditController(projection, makeHost(frame, [rect]))
+    const { frame, rect, ctrl } = setupRect()
     ctrl.beginScale(frame.toLatLng({ x: 10, z: 10 }), { u: 1, v: 1 })
     // Curseur ramené exactement sur l'ancrage opposé (0,0) : (cu-au) = 0 → s = 0, non
     // négatif → clampScale(0, 0.02) retourne +0.02 (EditController.ts:340-344), jamais 0.
@@ -265,9 +263,7 @@ describe('EditController — redimensionnement (scale)', () => {
   })
 
   it('clampScale : facteur négatif (curseur passé de l’autre côté de l’ancrage) clampé à `-minScale`', () => {
-    const { projection, frame } = setup()
-    const rect = makeRect(frame, 'r1', 10, 10)
-    const ctrl = new EditController(projection, makeHost(frame, [rect]))
+    const { frame, rect, ctrl } = setupRect()
     ctrl.beginScale(frame.toLatLng({ x: 10, z: 10 }), { u: 1, v: 1 })
     // Curseur en (-0.1, -0.1) : su = sv = (-0.1-0)/10 = -0.01, |s| < minScale (0.02) et s < 0
     // → clampScale(-0.01, 0.02) retourne -minScale (EditController.ts:340-344).

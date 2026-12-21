@@ -131,6 +131,9 @@ type LinkDrape = Drape<LinkVisual> & {
 /** Le casing reste un peu plus discret que le trait qu'il détoure. */
 const CASING_OPACITY_RATIO = 0.8
 
+/** Un socle n'est pas un trait : il ne se sélectionne pas, il se commande. */
+const linkPoints = (d: LinkDrape) => (d.item.disc ? null : d.item.points)
+
 /**
  * Liens drapés entre markers (lignes directes ou itinéraires réels) avec leurs
  * étiquettes. Distincte de `ShapeLayer` pour deux raisons de fond :
@@ -493,20 +496,7 @@ export class LinkLayer extends DrapedLayer<LinkVisual, LinkDrape> {
    * elle ne peut pas voler le geste aux outils de dessin.
    */
   hitTest(screenX: number, screenY: number, tolPx: number): string | null {
-    const camera = this.lastCamera
-    if (this.drapes.length === 0 || !camera || !this.projection.isReady()) return null
-    let bestId: string | null = null
-    let bestDistance = tolPx
-    for (const d of this.drapes) {
-      // Un socle n'est pas un trait : il ne se sélectionne pas, il se commande.
-      if (d.item.disc) continue
-      const dist = this.polylineDistancePx(d.item.points, this.heightOf(d), camera, screenX, screenY, bestDistance)
-      if (dist < bestDistance) {
-        bestDistance = dist
-        bestId = d.item.id
-      }
-    }
-    return bestId
+    return this.nearestDrape(screenX, screenY, tolPx, linkPoints)?.item.id ?? null
   }
 
   /**

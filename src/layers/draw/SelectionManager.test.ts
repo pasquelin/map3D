@@ -52,6 +52,17 @@ function dragRect(sm: SelectionManager, x: number, y: number) {
   sm.handle('up', { lat: 0, lng: 0 }, evt({ clientX: x, clientY: y }))
 }
 
+/** Cluster `c1` (membres a et b) déjà sélectionné. `opts` se modifie pour simuler un zoom. */
+function pickedCluster() {
+  const infos: Record<string, SelectableInfo> = {
+    c1: { kind: 'cluster', type: 'cluster', group: { label: 'g', memberIds: ['a', 'b'] } },
+  }
+  const opts = { items: [clusterItem('c1', 50, 50)], infos }
+  const sm = new SelectionManager(makeHost(opts).host)
+  sm.pickExternal('c1', false)
+  return { opts, sm }
+}
+
 describe('SelectionManager — marquee géométrique', () => {
   it('prend un marker dont le point est dans le rectangle', () => {
     const { host } = makeHost({ items: [marker('m1', 50, 50), marker('m2', 500, 500)] })
@@ -119,12 +130,7 @@ describe('SelectionManager — clic externe & groupes', () => {
 
 describe('SelectionManager — désélection par membre & réconciliation au zoom', () => {
   it('deselectGroupMember retire un membre ; le dernier retiré supprime le groupe', () => {
-    const infos: Record<string, SelectableInfo> = {
-      c1: { kind: 'cluster', type: 'cluster', group: { label: 'g', memberIds: ['a', 'b'] } },
-    }
-    const { host } = makeHost({ infos })
-    const sm = new SelectionManager(host)
-    sm.pickExternal('c1', false)
+    const { sm } = pickedCluster()
 
     sm.deselectGroupMember('c1', 'a')
     expect(sm.groups).toEqual([{ id: 'c1', label: 'g', memberIds: ['b'] }])
@@ -134,16 +140,7 @@ describe('SelectionManager — désélection par membre & réconciliation au zoo
   })
 
   it('reconcileGroups re-clé le groupe quand le MÊME cluster réapparaît sous un nouvel id', () => {
-    const opts = {
-      items: [clusterItem('c1', 50, 50)],
-      infos: { c1: { kind: 'cluster', type: 'cluster', group: { label: 'g', memberIds: ['a', 'b'] } } } as Record<
-        string,
-        SelectableInfo
-      >,
-    }
-    const { host } = makeHost(opts)
-    const sm = new SelectionManager(host)
-    sm.pickExternal('c1', false)
+    const { opts, sm } = pickedCluster()
 
     // Zoom : mêmes membres, nouvel id d'agrégat c2 → le groupe suit (l'anneau se ré-attache).
     opts.items = [clusterItem('c2', 60, 60)]
@@ -154,16 +151,7 @@ describe('SelectionManager — désélection par membre & réconciliation au zoo
   })
 
   it('reconcileGroups dissout en sélection PLATE quand le cluster n’existe plus', () => {
-    const opts = {
-      items: [clusterItem('c1', 50, 50)],
-      infos: { c1: { kind: 'cluster', type: 'cluster', group: { label: 'g', memberIds: ['a', 'b'] } } } as Record<
-        string,
-        SelectableInfo
-      >,
-    }
-    const { host } = makeHost(opts)
-    const sm = new SelectionManager(host)
-    sm.pickExternal('c1', false)
+    const { opts, sm } = pickedCluster()
 
     // Zoom avant : plus aucun cluster à l'écran (membres éclatés en pastilles isolées).
     opts.items = []
@@ -175,16 +163,7 @@ describe('SelectionManager — désélection par membre & réconciliation au zoo
   })
 
   it('reconcileGroups dissout quand le cluster a changé de composition (grossi)', () => {
-    const opts = {
-      items: [clusterItem('c1', 50, 50)],
-      infos: { c1: { kind: 'cluster', type: 'cluster', group: { label: 'g', memberIds: ['a', 'b'] } } } as Record<
-        string,
-        SelectableInfo
-      >,
-    }
-    const { host } = makeHost(opts)
-    const sm = new SelectionManager(host)
-    sm.pickExternal('c1', false)
+    const { opts, sm } = pickedCluster()
 
     // Zoom arrière : c1 englobe désormais a,b,c → composition différente → dissolution.
     opts.infos = { c1: { kind: 'cluster', type: 'cluster', group: { label: 'g', memberIds: ['a', 'b', 'c'] } } }
@@ -196,12 +175,7 @@ describe('SelectionManager — désélection par membre & réconciliation au zoo
 
 describe('SelectionManager — prune des groupes par membres', () => {
   it('garde le groupe tant qu’un membre vit, le retire quand tous morts', () => {
-    const infos: Record<string, SelectableInfo> = {
-      c1: { kind: 'cluster', type: 'cluster', group: { label: 'g', memberIds: ['a', 'b'] } },
-    }
-    const { host } = makeHost({ infos })
-    const sm = new SelectionManager(host)
-    sm.pickExternal('c1', false)
+    const { sm } = pickedCluster()
 
     // 'a' disparaît : le groupe survit, réduit à ['b'].
     sm.pruneExternal((id) => id !== 'a')

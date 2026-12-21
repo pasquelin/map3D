@@ -43,6 +43,8 @@ type Head = { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }
  *  (calculé une fois au build — évite de reconstruire la string `path:…` à chaque frame). */
 type PathDrape = Drape<PathData> & { head: Head | null; sid: string }
 
+const pathPoints = (d: PathDrape) => d.item.points
+
 /**
  * Tracés/parcours drapés sur le globe (ENU) avec point courant animé (trace GPS).
  * Le protocole de drapage vient de `DrapedLayer` ; il ne reste ici que la géométrie
@@ -280,18 +282,7 @@ export class PathLayer extends DrapedLayer<PathData, PathDrape> {
 
   /** Tracé le plus proche d'un point écran (clic), ou null — même seuil que les formes. */
   hitTest(screenX: number, screenY: number, tolPx: number): string | null {
-    const camera = this.lastCamera
-    if (this.drapes.length === 0 || !camera || !this.projection.isReady()) return null
-    let bestId: string | null = null
-    let bestDistance = tolPx
-    for (const d of this.drapes) {
-      const dist = this.polylineDistancePx(d.item.points, this.heightOf(d), camera, screenX, screenY, bestDistance)
-      if (dist < bestDistance) {
-        bestDistance = dist
-        bestId = d.sid
-      }
-    }
-    return bestId
+    return this.nearestDrape(screenX, screenY, tolPx, pathPoints)?.sid ?? null
   }
 
   /**

@@ -12,7 +12,7 @@
 /** Pictogramme intérieur d'un type. Rendu en SVG sur les sprites, en JSX ailleurs. */
 export type Glyph = 'shield' | 'dot' | 'warning' | 'info' | 'heart'
 
-export type MarkerTypeSpec = {
+type MarkerTypeSpec = {
   color: string
   /** Nom du type, au singulier puis au pluriel (parts de cluster à plusieurs). */
   label: [string, string]

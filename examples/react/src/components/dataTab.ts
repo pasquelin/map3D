@@ -14,7 +14,7 @@ import { type DataSettings, type DemoScene, type MarkerPatch, defaultDataSetting
    n'émet vers React qu'une COPIE à chaque changement. Binder l'état React lui-même
    reviendrait à le muter en place : ni re-render, ni recomposition de la scène. */
 
-export type DataTabContext = {
+type DataTabContext = {
   data: DataSettings
   onDataChange: (next: DataSettings) => void
   scene: DemoScene

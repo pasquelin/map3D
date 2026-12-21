@@ -185,6 +185,22 @@ export type AnchoredOptions = {
 }
 
 /**
+ * Côté où ouvrir un panneau de largeur `width` : `side` s'il y tient, sinon le côté qui offre
+ * le plus de place. Comparé à la PRÉFÉRENCE, jamais au côté courant : pas d'oscillation.
+ */
+function sideWithRoom(
+  a: Pick<DOMRect, 'left' | 'right'>,
+  b: Pick<DOMRect, 'left' | 'right'>,
+  side: PanelSide,
+  gap: number,
+  width: number,
+): PanelSide {
+  const room = (s: PanelSide) => (s === 'right' ? a.left - gap - b.left : b.right - (a.right + gap))
+  const other: PanelSide = side === 'right' ? 'left' : 'right'
+  return room(side) >= width || room(side) >= room(other) ? side : other
+}
+
+/**
  * Garde un panneau latéral ancré à un bouton (ou à une ligne) entièrement visible :
  *
  * - **hauteur** bornée à la place disponible — c'est la zone scrollable interne qui
@@ -234,10 +250,7 @@ export function useAnchoredPanel(
         if (el.style[edge] !== offset) el.style[edge] = offset
 
         // 3. Horizontal : `m3d-right` ouvre à gauche du bouton, `m3d-left` à droite.
-        const room = (s: PanelSide) => (s === 'right' ? a.left - gap - b.left : b.right - (a.right + gap))
-        const other: PanelSide = side === 'right' ? 'left' : 'right'
-        // Comparé à `side` (la préférence), jamais au côté courant : pas d'oscillation.
-        setEffective(room(side) >= w || room(side) >= room(other) ? side : other)
+        setEffective(sideWithRoom(a, b, side, gap, w))
       }
       // L'ancre suffit : elle est enfant de la barre, donc toute recomposition de
       // celle-ci (compactage, bouton ajouté) la redimensionne ou la déplace aussi.
@@ -302,9 +315,7 @@ export function useAnchoredPortal(
 
         // Horizontal — même arbitrage de côté, mais la coordonnée est écrite ici : le
         // panneau n'est plus voisin du bouton, le CSS ne peut plus la déduire.
-        const room = (s: PanelSide) => (s === 'right' ? a.left - gap - b.left : b.right - (a.right + gap))
-        const other: PanelSide = side === 'right' ? 'left' : 'right'
-        const eff: PanelSide = room(side) >= w || room(side) >= room(other) ? side : other
+        const eff = sideWithRoom(a, b, side, gap, w)
         setEffective(eff)
         const x = eff === 'right' ? a.left - gap - w : a.right + gap
         const cx = clamp(x, b.left + edgeGap, Math.max(b.left + edgeGap, b.right - edgeGap - w))

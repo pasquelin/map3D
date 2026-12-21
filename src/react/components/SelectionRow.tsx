@@ -5,6 +5,7 @@ import { useMapContext } from '../context'
 import { ContextMenu, type MenuItem } from './ContextMenu'
 import { MapTooltip } from './MapTooltip'
 import { useMergedRefs, useNudgeInside } from './panelFit'
+import { rowMenuPosition } from './rowMenuPosition'
 import { UiIcon } from './UiIcon'
 import { useDismiss } from './useDismiss'
 
@@ -88,13 +89,7 @@ export function SelectionList({ rows }: { rows: readonly SelectionRowModel[] }) 
   // Ouvert sous le bouton ; `useNudgeInside` le rabat DANS le conteneur après rendu,
   // sur sa hauteur RÉELLE mesurée — pas sur une estimation calée sur le CSS des items.
   const openMenu = (key: string | number, btn: HTMLElement) => {
-    const rr = root?.getBoundingClientRect()
-    if (!rr) return
-    const r = btn.getBoundingClientRect()
-    const width = theme.sizing.rowMenuW
-    const edge = theme.spacing.edge
-    const left = Math.min(r.right - rr.left - width, rr.width - width - edge)
-    setMenu({ key, left: Math.max(edge, left), top: r.bottom - rr.top + theme.spacing.rowMenuGap })
+    if (root) setMenu({ key, ...rowMenuPosition(root, btn, theme) })
   }
 
   return (

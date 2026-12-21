@@ -21,6 +21,7 @@ import { useConfig, useLabels, useMapContext } from '../context'
 import { ContextMenu, type MenuItem } from './ContextMenu'
 import { useFitHeight, useMergedRefs, useNudgeInside } from './panelFit'
 import { Swatch } from './Swatch'
+import { rowMenuPosition } from './rowMenuPosition'
 import { useDismiss } from './useDismiss'
 
 export type { SearchResult } from '../../shared'
@@ -444,13 +445,7 @@ export function SearchBox({
   }
 
   const openRowMenu = (key: string, btn: HTMLElement) => {
-    const rr = root?.getBoundingClientRect()
-    if (!rr) return
-    const r = btn.getBoundingClientRect()
-    const width = theme.sizing.rowMenuW
-    const edge = theme.spacing.edge
-    const left = Math.min(r.right - rr.left - width, rr.width - width - edge)
-    setRowMenu({ key, left: Math.max(edge, left), top: r.bottom - rr.top + theme.spacing.rowMenuGap })
+    if (root) setRowMenu({ key, ...rowMenuPosition(root, btn, theme) })
   }
 
   const scopeName = scopeGroup === null ? labels.search.scopeAll : groupLabelOf(scopeGroup)
