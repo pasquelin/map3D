@@ -8,6 +8,7 @@ import type { MapTheme } from '../../theme/types'
 import { useConfig, useLabels, useMapContext } from '../context'
 import { useDraggable } from '../hooks/useDraggable'
 import { hasTipContent, MarkerTip } from './MarkerTip'
+import { activateOnKey } from './activateOnKey'
 import { RemoveButton } from './RemoveButton'
 import { useDropZone } from '../hooks/useDropZone'
 import { markerColorOf } from '../../theme/colors'
@@ -374,12 +375,7 @@ function PinnedPin<T>({ item, size, render, tooltip, removeLabel, onUnpin, onAct
       role="button"
       tabIndex={0}
       aria-label={item.label ? String(item.label) : String(item.id)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          onActivate()
-        }
-      }}
+      onKeyDown={activateOnKey(onActivate)}
     >
       {content}
       {caption}

@@ -55,7 +55,7 @@ import { type UiTabContext, buildUiTab } from './uiTab'
  * hooks de contexte et la poignée `MapHandle` donnent, et les actionne (cf. `hooksTab`).
  */
 
-export type ConfigPaneProps = {
+type ConfigPaneProps = {
   /** Moteur capté à `ready` (cf. `onReady` dans `App.tsx`) — `null` avant. Pilote l'onglet
    * « Plugins », construit dans un effet séparé puisqu'il arrive après le montage du panneau. */
   engine: MapEngine | null

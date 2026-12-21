@@ -82,7 +82,11 @@ export function contourHitsPoint(sp: ScreenPt, pts: readonly ScreenPt[], closed:
 
 /** Bbox écran d'un ensemble de points (null si vide). */
 export function screenBBox(points: readonly ScreenPt[]): ScreenBBox | null {
-  if (points.length === 0) return null
+  return points.length === 0 ? null : bboxInto(points, { minX: 0, minY: 0, maxX: 0, maxY: 0 })
+}
+
+/** Même bbox, écrite dans `out` : zéro allocation, pour les appels par frame. */
+export function bboxInto(points: readonly ScreenPt[], out: ScreenBBox): ScreenBBox {
   let minX = Infinity
   let minY = Infinity
   let maxX = -Infinity
@@ -93,5 +97,9 @@ export function screenBBox(points: readonly ScreenPt[]): ScreenBBox | null {
     if (p.x > maxX) maxX = p.x
     if (p.y > maxY) maxY = p.y
   }
-  return { minX, minY, maxX, maxY }
+  out.minX = minX
+  out.minY = minY
+  out.maxX = maxX
+  out.maxY = maxY
+  return out
 }

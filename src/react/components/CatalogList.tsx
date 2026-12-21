@@ -7,6 +7,7 @@ import { visibleWindow } from '../../catalog/window'
 import { useConfig, useLabels, useMapContext } from '../context'
 import { useCatalog } from '../hooks/useCatalog'
 import { useCatalogQuery } from '../hooks/useCatalogQuery'
+import { toggled } from '../hooks/useToggleSet'
 import { CatalogGroupRow, CatalogRow } from './CatalogRow'
 import { inlineActions } from './catalogActions'
 
@@ -197,12 +198,7 @@ export function CatalogList({ source, query, tipId, side }: CatalogListProps) {
 
   const toggleExpand = useCallback(
     (id: CatalogId) => {
-      setExpanded((prev) => {
-        const next = new Set(prev)
-        if (next.has(id)) next.delete(id)
-        else next.add(id)
-        return next
-      })
+      setExpanded((prev) => toggled(prev, id))
       void ensureChildren(id).catch(() => {
         // Enfants indisponibles : on replie plutôt que de laisser un chevron ouvert sur
         // du vide, qui se lirait comme « ce groupe n'a rien ».

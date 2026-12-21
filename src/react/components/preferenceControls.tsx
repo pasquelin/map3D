@@ -5,6 +5,7 @@ import { formatLabel } from '../../labels/mergeLabels'
 import { useConfig, useLabels } from '../context'
 import { usePreferences } from '../preferences/context'
 import { UiIcon } from './UiIcon'
+import { activateOnKey } from './activateOnKey'
 import { plainKey } from './shortcuts'
 
 /**
@@ -129,12 +130,7 @@ export function EditableKbd({ action, display }: { action: BindableAction; displ
       title={title}
       aria-label={title}
       onClick={toggle}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          toggle()
-        }
-      }}
+      onKeyDown={activateOnKey(toggle)}
     >
       {capturing ? '…' : display}
       {/* Crayon : signale que le `<kbd>` est cliquable (discret au repos, net au survol). */}

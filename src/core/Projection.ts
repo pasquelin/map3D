@@ -306,16 +306,29 @@ export class Projection {
    * raycaster interne (comme `pickLatLng`) — pas de raycaster dédié côté appelant.
    */
   pickHeight(clientX: number, clientY: number, camera: THREE.Camera): number | null {
-    if (!this.ellipsoid || !this.group) return null
+    if (!this.aimRay(clientX, clientY, camera)) return null
+    const point = this.raySurfacePoint()
+    return point ? this.plausibleHeight(this.heightAtWorld(point)) : null
+  }
+
+  /** Oriente le rayon interne sous un pixel écran. `false` tant que le globe n'est pas prêt. */
+  private aimRay(clientX: number, clientY: number, camera: THREE.Camera): boolean {
+    if (!this.ellipsoid || !this.group) return false
     this.ndc.set((clientX / this.width) * 2 - 1, -(clientY / this.height) * 2 + 1)
     this.raycaster.setFromCamera(this.ndc, camera)
+    return true
+  }
+
+  /**
+   * Premier impact du rayon orienté par `aimRay` sur les tuiles 3D (repère monde) : `null`
+   * si rien n'est touché, `undefined` s'il n'y a aucune surface à viser.
+   */
+  private raySurfacePoint(): THREE.Vector3 | null | undefined {
     this.raycaster.far = Infinity
     ;(this.raycaster as THREE.Raycaster & { firstHitOnly?: boolean }).firstHitOnly = true
     const target = this.rayTarget()
-    if (!target) return null
-    const hits = this.raycaster.intersectObject(target, true)
-    if (hits.length === 0) return null
-    return this.plausibleHeight(this.heightAtWorld(hits[0]!.point))
+    if (!target) return undefined
+    return this.raycaster.intersectObject(target, true)[0]?.point ?? null
   }
 
   /**
@@ -333,20 +346,14 @@ export class Projection {
     clientY: number,
     camera: THREE.Camera,
   ): { latLng: LatLng; height: number | null } | null {
-    if (!this.ellipsoid || !this.group) return null
-    this.ndc.set((clientX / this.width) * 2 - 1, -(clientY / this.height) * 2 + 1)
-    this.raycaster.setFromCamera(this.ndc, camera)
+    if (!this.aimRay(clientX, clientY, camera)) return null
     if (this.flatHeight !== null) {
       const ll = this.ellipsoidFromRay(this.flatHeight)
       return ll ? { latLng: ll, height: this.flatHeight } : null
     }
-    this.raycaster.far = Infinity
-    ;(this.raycaster as THREE.Raycaster & { firstHitOnly?: boolean }).firstHitOnly = true
-    const target = this.rayTarget()
-    if (!target) return null
-    const hit = target ? this.raycaster.intersectObject(target, true)[0] : undefined
-    if (hit)
-      return { latLng: this.worldToLatLng(hit.point), height: this.plausibleHeight(this.heightAtWorld(hit.point)) }
+    const point = this.raySurfacePoint()
+    if (point === undefined) return null
+    if (point) return { latLng: this.worldToLatLng(point), height: this.plausibleHeight(this.heightAtWorld(point)) }
     const ll = this.ellipsoidFromRay()
     return ll ? { latLng: ll, height: null } : null
   }
@@ -616,21 +623,16 @@ export class Projection {
    * calculs par frame — pour ceux-là voir `pickEllipsoidLatLng`.
    */
   pickLatLng(clientX: number, clientY: number, camera: THREE.Camera): LatLng | null {
-    if (!this.ellipsoid || !this.group) return null
-    this.ndc.set((clientX / this.width) * 2 - 1, -(clientY / this.height) * 2 + 1)
-    this.raycaster.setFromCamera(this.ndc, camera)
+    if (!this.aimRay(clientX, clientY, camera)) return null
     // Mode 2D : la surface visible est le PLAN du fond (terrainElevation), pas les
     // tuiles 3D — masquées mais toujours raycastables (three ignore `visible`). Sans
     // ce court-circuit, cliquer « sur la carte plate » ramènerait le toit d'un
     // bâtiment invisible → coordonnée décalée par rapport au point visé.
     if (this.flatHeight !== null) return this.ellipsoidFromRay(this.flatHeight)
     // 1) Surface réelle des tuiles (repère monde) → coordonnée sous le curseur exact.
-    this.raycaster.far = Infinity
-    ;(this.raycaster as THREE.Raycaster & { firstHitOnly?: boolean }).firstHitOnly = true
-    const target = this.rayTarget()
-    if (!target) return null
-    const hits = this.raycaster.intersectObject(target, true)
-    if (hits.length > 0) return this.worldToLatLng(hits[0]!.point)
+    const point = this.raySurfacePoint()
+    if (point === undefined) return null
+    if (point) return this.worldToLatLng(point)
     // 2) Repli ellipsoïde (aucune tuile touchée : horizon, océan, très haute altitude).
     return this.ellipsoidFromRay()
   }
@@ -641,10 +643,7 @@ export class Projection {
    * du viewport). `null` si le rayon passe au-dessus de l'horizon (ciel).
    */
   pickEllipsoidLatLng(clientX: number, clientY: number, camera: THREE.Camera): LatLng | null {
-    if (!this.ellipsoid || !this.group) return null
-    this.ndc.set((clientX / this.width) * 2 - 1, -(clientY / this.height) * 2 + 1)
-    this.raycaster.setFromCamera(this.ndc, camera)
-    return this.ellipsoidFromRay()
+    return this.aimRay(clientX, clientY, camera) ? this.ellipsoidFromRay() : null
   }
 
   /**

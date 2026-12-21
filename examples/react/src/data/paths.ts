@@ -34,7 +34,7 @@ function arc(center: LatLng, radiusMeters: number, fromDeg: number, toDeg: numbe
  * Les rayons sont relatifs à `radiusMeters` de la ville : les mêmes tracés se lisent
  * aussi bien sur Paris (11 km) que sur Vernon (5 km).
  */
-export function demoPaths(city: CityId): PathData[] {
+function demoPaths(city: CityId): PathData[] {
   const { center, radiusMeters } = CITIES[city]
   const r = radiusMeters * 0.35
   return [
