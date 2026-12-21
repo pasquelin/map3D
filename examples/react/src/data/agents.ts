@@ -158,7 +158,7 @@ const STATUSES: AgentStatus[] = ['available', 'enroute', 'onsite']
  * redonne exactement la même scène d'un rechargement à l'autre, ce dont dépend toute
  * comparaison de réglage.
  */
-export function rosterOf(count: number): Agent[] {
+function rosterOf(count: number): Agent[] {
   // Copie de surface : le flux REMPLACE `position`, il ne la mute pas — `ROSTER` reste
   // donc intact sans qu'on ait à cloner le point (cf. `snapshot` dans le flux).
   const base = ROSTER.slice(0, Math.min(count, ROSTER.length)).map((a) => ({ ...a }))

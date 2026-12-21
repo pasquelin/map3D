@@ -65,6 +65,32 @@ function rejected(where: string): null {
 }
 
 /**
+ * Quad plat d'un segment de ruban, à partir du sommet `v`. Rend `false` sans rien écrire
+ * si le segment est plus court que `minLen` : sa normale serait indéfinie.
+ */
+function pushSegmentQuad(pos: number[], idx: number[], v: number, a: Pt, b: Pt, half: number, minLen: number): boolean {
+  const dx = b.x - a.x
+  const dz = b.z - a.z
+  const len = Math.hypot(dx, dz)
+  if (len < minLen) return false
+  const nx = (-dz / len) * half
+  const nz = (dx / len) * half
+  pos.push(a.x + nx, 0, a.z + nz, a.x - nx, 0, a.z - nz, b.x + nx, 0, b.z + nz, b.x - nx, 0, b.z - nz)
+  idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2)
+  return true
+}
+
+/** Écrit des sommets (x, y, z) à la suite dans un tableau déjà dimensionné. */
+function vertexWriter(pos: Float32Array): (p: Pt, y: number) => void {
+  let o = 0
+  return (p, y) => {
+    pos[o++] = p.x
+    pos[o++] = y
+    pos[o++] = p.z
+  }
+}
+
+/**
  * Ruban plat (plan Y=0) d'épaisseur `width` (unités monde) : un quad par
  * segment plus un disque à chaque sommet pour des joints arrondis. `closed`
  * referme le tracé. Reproduit la construction validée du prototype.
@@ -108,16 +134,7 @@ export function ribbon(
     }
   }
   for (let i = 0; i < list.length - 1; i++) {
-    const a = list[i]!
-    const b = list[i + 1]!
-    const dx = b.x - a.x
-    const dz = b.z - a.z
-    const len = Math.hypot(dx, dz)
-    if (len < 1e-6) continue
-    const nx = (-dz / len) * half
-    const nz = (dx / len) * half
-    pos.push(a.x + nx, 0, a.z + nz, a.x - nx, 0, a.z - nz, b.x + nx, 0, b.z + nz, b.x - nx, 0, b.z - nz)
-    idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2)
+    if (!pushSegmentQuad(pos, idx, v, list[i]!, list[i + 1]!, half, 1e-6)) continue
     if (withDistance) dst.push(dists[i]!, dists[i]!, dists[i + 1]!, dists[i + 1]!)
     v += 4
   }
@@ -203,17 +220,7 @@ export function strokePolylines(polylines: readonly (readonly Pt[])[], width: nu
   let v = 0
   for (const line of polylines) {
     for (let i = 0; i < line.length - 1; i++) {
-      const a = line[i]!
-      const b = line[i + 1]!
-      const dx = b.x - a.x
-      const dz = b.z - a.z
-      const len = Math.hypot(dx, dz)
-      if (len < 1e-9) continue
-      const nx = (-dz / len) * half
-      const nz = (dx / len) * half
-      pos.push(a.x + nx, 0, a.z + nz, a.x - nx, 0, a.z - nz, b.x + nx, 0, b.z + nz, b.x - nx, 0, b.z - nz)
-      idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2)
-      v += 4
+      if (pushSegmentQuad(pos, idx, v, line[i]!, line[i + 1]!, half, 1e-9)) v += 4
     }
   }
   if (pos.length === 0) return null
@@ -366,12 +373,7 @@ export function prismEdges(
   const spans = closed ? points.length : points.length - 1
   // 2 sommets par montant, 2 par segment d'anneau (bas + haut).
   const pos = new Float32Array((points.length + spans * 2) * 2 * 3)
-  let o = 0
-  const push = (p: Pt, y: number): void => {
-    pos[o++] = p.x
-    pos[o++] = y
-    pos[o++] = p.z
-  }
+  const push = vertexWriter(pos)
   for (const p of points) {
     push(p, baseY)
     push(p, topY)
@@ -409,12 +411,7 @@ export function prismWalls(
   const segments = closed ? points.length : points.length - 1
   if (segments < 1) return null
   const pos = new Float32Array(segments * 6 * 3)
-  let o = 0
-  const push = (p: Pt, y: number): void => {
-    pos[o++] = p.x
-    pos[o++] = y
-    pos[o++] = p.z
-  }
+  const push = vertexWriter(pos)
   for (let i = 0; i < segments; i++) {
     const a = points[i]!
     const b = points[(i + 1) % points.length]!

@@ -2,7 +2,7 @@ import { mdiLock } from '@mdi/js'
 import type { PointerPhase } from '../../core/pointer'
 import type { SelectableGeometry } from '../../core/Selectables'
 import type { HandleId, HandleSpec } from './EditController'
-import type { ScreenBBox, ScreenPt } from './hitTest'
+import { bboxInto, type ScreenBBox, type ScreenPt } from './hitTest'
 import type { SelectMode } from './SelectionManager'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -311,8 +311,7 @@ function isFillable(geo: SelectableGeometry): boolean {
 }
 
 /** Remplit une bbox poolée (`ScreenBBox`, cf. hitTest) — mutation en place, zéro alloc.
- *  La branche polyligne inline le balayage min/max (plutôt que `screenBBox`, qui alloue)
- *  pour rester dans le budget par frame. */
+ *  Passe par `bboxInto` et non `screenBBox`, qui alloue : appelée à chaque frame. */
 function boxInto(geo: SelectableGeometry, out: ScreenBBox): void {
   if (geo.kind === 'circle') {
     out.minX = geo.cx - geo.r
@@ -321,20 +320,7 @@ function boxInto(geo: SelectableGeometry, out: ScreenBBox): void {
     out.maxY = geo.cy + geo.r
     return
   }
-  let minX = Infinity
-  let minY = Infinity
-  let maxX = -Infinity
-  let maxY = -Infinity
-  for (const p of geo.pts) {
-    if (p.x < minX) minX = p.x
-    if (p.y < minY) minY = p.y
-    if (p.x > maxX) maxX = p.x
-    if (p.y > maxY) maxY = p.y
-  }
-  out.minX = minX
-  out.minY = minY
-  out.maxX = maxX
-  out.maxY = maxY
+  bboxInto(geo.pts, out)
 }
 
 function boxesOverlap(a: ScreenBBox, b: ScreenBBox): boolean {

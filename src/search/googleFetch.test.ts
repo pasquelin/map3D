@@ -3,19 +3,20 @@ import type { FetchPolicy } from '../config/types'
 import { googleFetch, googleLocaleFields } from './googleFetch'
 
 const policy: FetchPolicy = { timeoutMs: 50, retries: 0, backoffMs: 0 }
-const ok = () => new Response('{}', { status: 200 })
+
+/** Envoie la requête sur un `fetch` factice et rend les options reçues par celui-ci. */
+async function sentInit(request: Parameters<typeof googleFetch>[0]): Promise<RequestInit | undefined> {
+  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response('{}', { status: 200 }))
+  vi.stubGlobal('fetch', fetchMock)
+  await googleFetch(request)
+  return fetchMock.mock.calls[0]?.[1]
+}
 
 afterEach(() => vi.restoreAllMocks())
 
 describe('googleFetch', () => {
   it('pose Content-Type, X-Goog-Api-Key puis X-Goog-FieldMask, avant les extraHeaders', async () => {
-    let init: RequestInit | undefined
-    const fetchMock = vi.fn(async (_url: string, opts?: RequestInit) => {
-      init = opts
-      return ok()
-    })
-    vi.stubGlobal('fetch', fetchMock)
-    await googleFetch({
+    const init = await sentInit({
       url: 'https://x',
       apiKey: 'k',
       fields: 'a,b',
@@ -38,13 +39,7 @@ describe('googleFetch', () => {
   })
 
   it('laisse les extraHeaders remplacer les nôtres — appliqués APRÈS', async () => {
-    let init: RequestInit | undefined
-    const fetchMock = vi.fn(async (_url: string, opts?: RequestInit) => {
-      init = opts
-      return ok()
-    })
-    vi.stubGlobal('fetch', fetchMock)
-    await googleFetch({
+    const init = await sentInit({
       url: 'https://x',
       apiKey: 'k',
       fields: 'a',

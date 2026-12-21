@@ -48,9 +48,6 @@ const OPTIONAL_PLUGINS: readonly OptionalPlugin[] = [
   },
 ]
 
-/** `true` dès qu'un des trois paquets a été trouvé — de quoi le dire dans le panneau. */
-export const OPTIONAL_PLUGINS_FOUND = OPTIONAL_PLUGINS.some((p) => Object.keys(p.modules).length > 0)
-
 /**
  * Charge les plugins trouvés. Un paquet qui casse au chargement (dépendance manquante,
  * erreur de build) n'entraîne pas les autres : il est signalé en console et ignoré.
