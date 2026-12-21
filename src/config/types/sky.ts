@@ -1,7 +1,7 @@
 /**
  * Ciel atmosphérique procédural (modèle de Preetham + nuages), révélé en FONDU quand on
- * descend vers le sol en 3D. En vue globe (haute altitude) il est invisible : seuls les
- * étoiles, la Voie lactée et le fond d'espace restent — la vue depuis l'espace n'est jamais altérée.
+ * descend vers le sol en 3D. En vue globe (haute altitude) l'atmosphère est invisible : il reste
+ * les étoiles, la Voie lactée, le soleil avec son éclat et la lune, que seule la Terre cache.
  *
  * Le soleil est le vrai point subsolaire calculé pour `date` ; le lieu est celui de
  * la caméra, donc voyager d'un continent à l'autre change le jour/la nuit. De nuit, les étoiles
@@ -30,9 +30,9 @@ export type SkyConfig = {
     elevation: number
   }
   /**
-   * Fondu étoiles → ciel, en **altitude caméra (m)**. Au-dessus de `start` : ciel
-   * invisible (vue globe intacte). En dessous de `end` : ciel plein. Entre les deux :
-   * fondu progressif. `start` doit être > `end`.
+   * Fondu étoiles → ciel, en **altitude caméra (m)**. Au-dessus de `start` :
+   * atmosphère invisible (vue globe). En dessous de `end` : ciel plein. Entre les deux :
+   * fondu progressif. Le soleil et la lune n'y sont pas soumis. `start` doit être > `end`.
    */
   fade: {
     start: number
@@ -48,7 +48,7 @@ export type SkyConfig = {
    * `0` = modèle physique seul, plus terne ; `1` = pleines couleurs.
    */
   sunset: number
-  /** Disque du soleil, visible du lever au coucher. */
+  /** Disque du soleil, visible du lever au coucher, et depuis l'espace. */
   sun: {
     /** Taille apparente (`1` = taille réelle, minimum). */
     size: number

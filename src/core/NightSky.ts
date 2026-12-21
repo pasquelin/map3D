@@ -13,14 +13,18 @@ import {
 import { AT_INFINITY, BACKGROUND } from './Sky'
 
 // L'air éteint les astres bas : `X` est l'épaisseur d'atmosphère traversée (1 au zénith).
+// Dans l'espace, c'est le soleil qui éblouit : il noie les astres autour de lui.
 const EXTINCTION = /* glsl */ `
   uniform vec3 up;
   uniform float opacity;
   uniform float horizonDip;
+  uniform vec3 sunPosition;
+  uniform float sunVeil;
   float extinction( vec3 dir ) {
     float height = dot( dir, up ) + horizonDip;
     float X = 1.0 / ( max( height, 0.0 ) + 0.04 );
-    return mix( 1.0, exp( -0.13 * ( X - 1.0 ) ) * smoothstep( -0.01, 0.01, height ), opacity );
+    float air = mix( 1.0, exp( -0.13 * ( X - 1.0 ) ) * smoothstep( -0.01, 0.01, height ), opacity );
+    return air * ( 1.0 - sunVeil * exp( -2.2 * acos( clamp( dot( dir, sunPosition ), -1.0, 1.0 ) ) ) );
   }`
 
 /**
@@ -36,6 +40,10 @@ export class NightSky extends Group {
     opacity: { value: 0 },
     /** Sinus de l'abaissement de l'horizon : 0 au sol, croît avec l'altitude. */
     horizonDip: { value: 0 },
+    /** Direction du soleil (unitaire). */
+    sunPosition: { value: new Vector3() },
+    /** Éblouissement par le soleil : 0 près du sol ou derrière la Terre, 1 dans l'espace. */
+    sunVeil: { value: 0 },
     starLight: { value: 1 },
     milkyWayLight: { value: 1 },
     milkyWay: { value: null as Texture | null },

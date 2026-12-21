@@ -7,13 +7,15 @@
 // Écarts assumés au shader d'origine, pour le moteur globe :
 //  1. un uniform `opacity` mélangé en `CustomBlending` : le ciel se révèle en FONDU depuis
 //     les étoiles quand on descend (piloté par l'altitude côté MapEngine) ; à `opacity = 0`
-//     il est invisible et la vue globe reste strictement inchangée.
+//     l'atmosphère est invisible.
 //  2. `up` et `sunPosition` sont fournis en repère MONDE (ECEF) par le moteur, pas en
 //     (0,1,0) : c'est ce qui oriente correctement l'horizon et le soleil où qu'on soit sur
 //     le globe. Le mesh ne bouge ni ne tourne ; toute l'orientation vit dans ces deux
 //     vecteurs.
 //  3. le coucher, la nuit et la lune sont PEINTS en couleurs d'écran : Preetham ne sait pas
 //     les produire. L'horizon s'abaisse avec l'altitude.
+//  4. le soleil et la lune ne suivent PAS le fondu de l'atmosphère : dans l'espace, seule la
+//     Terre les cache.
 
 import {
   AddEquation,
@@ -45,6 +47,8 @@ export type SkyUniforms = {
   sunGlow: { value: number }
   opacity: { value: number }
   horizonDip: { value: number }
+  sunClearance: { value: number }
+  moonClearance: { value: number }
   daylight: { value: number }
   sunset: { value: number }
   nightGlow: { value: number }
@@ -55,7 +59,7 @@ export type SkyUniforms = {
 }
 
 /** Uniforms que le ciel partage avec la voûte (`NightSky`) : les mêmes objets, posés une seule fois. */
-export type HorizonUniforms = Pick<SkyUniforms, 'up' | 'opacity' | 'horizonDip'>
+export type HorizonUniforms = Pick<SkyUniforms, 'up' | 'opacity' | 'horizonDip' | 'sunPosition'>
 
 /**
  * Réglages de rendu d'un FOND : passe opaque, sans profondeur, couleur déjà multipliée par
@@ -102,6 +106,15 @@ export const SUNSET = {
   toward: [0.25, 1],
 } as const
 
+/**
+ * Lever des astres, en angle (rad) au-dessus de l'horizon visible : éteint sous le premier, plein
+ * au-dessus du second. Partagé avec `SkyController`, qui masque le ciel sous le premier.
+ */
+export const RISE = {
+  sun: [-0.09, 0.01],
+  moon: [-0.12, 0.05],
+} as const
+
 const floats = (values: readonly number[]): string => values.map((v) => v.toFixed(3)).join(', ')
 const glsl = (rgb: readonly number[]): string => `vec3( ${floats(rgb)} )`
 
@@ -111,12 +124,14 @@ const SkyShader = {
     rayleigh: { value: 1 },
     mieCoefficient: { value: 0.005 },
     mieDirectionalG: { value: 0.8 },
-    sunPosition: { value: new Vector3() },
     cloudScale: { value: 0.0002 },
     cloudCoverage: { value: 0.4 },
     cloudDensity: { value: 0.4 },
     cloudElevation: { value: 0.5 },
     sunRadius: { value: 0.028 },
+    // Angle (rad) de chaque astre au-dessus de l'horizon visible (cf. `clearance`).
+    sunClearance: { value: 0 },
+    moonClearance: { value: 0 },
     sunGlow: { value: 1.0 },
     // Part de jour : 0 = nuit (étoiles et lune), 1 = jour (atmosphère opaque).
     daylight: { value: 1.0 },
@@ -201,6 +216,8 @@ const SkyShader = {
     uniform float cloudDensity;
     uniform float cloudElevation;
     uniform float sunRadius;
+    uniform float sunClearance;
+    uniform float moonClearance;
     uniform float sunGlow;
     uniform float opacity;
     uniform float horizonDip;
@@ -342,24 +359,33 @@ const SkyShader = {
     }
 
     // Soleil (couleurs d'écran) : disque et éclat, blancs en plein ciel, dorés près de l'horizon.
-    // rgb = lumière à fondre dans le ciel. Le disque se voile derrière les nuages.
-    vec3 sunLight( vec3 direction, float sunHeight, float above, float cloud ) {
-      float low = 1.0 - smoothstep( 0.0, 0.35, sunHeight );
-      float shining = smoothstep( -0.09, 0.01, sunHeight );
-      if ( shining <= 0.0 ) return vec3( 0.0 );
+    // rgb = lumière à fondre dans le ciel, a = part du fond noyée. Le disque se voile derrière les nuages.
+    vec4 sunLight( vec3 direction, float above, float cloud ) {
+      float low = ( 1.0 - smoothstep( 0.0, 0.35, dot( vSunDirection, up ) ) ) * opacity; // sans air, il reste blanc
+      float shining = smoothstep( ${floats(RISE.sun)}, sunClearance );
+      if ( shining <= 0.0 ) return vec4( 0.0 );
       float angle = acos( clamp( dot( direction, vSunDirection ), -1.0, 1.0 ) );
       float r = angle / sunRadius;
       float away = max( 0.0, angle - sunRadius );
 
       float halo = 0.55 * exp( -away / ( sunRadius * 0.7 ) ) + 0.30 * exp( -away / ( sunRadius * 2.8 ) ) + 0.14 * exp( -away * 2.6 );
+      // Dans l'espace, aucun ciel clair ne porte l'éclat : l'éblouissement s'élargit. La voûte
+      // baisse ses astres d'elle-même (sunVeil) : voilés ici, le fond de l'hôte noircirait aussi.
+      float space = 1.0 - opacity;
+      if ( space > 0.0 ) {
+        halo += space * ( 0.45 * exp( -away / ( sunRadius * 2.2 ) ) + 0.22 * exp( -away / ( sunRadius * 6.0 ) ) );
+      }
       vec3 light = mix( vec3( 1.0, 0.95, 0.84 ), vec3( 1.0, 0.64, 0.32 ), low ) * halo * sunGlow;
 
       // Haut, il éblouit : bord fondu dans l'éclat. Bas, l'air le filtre : disque net, bord orangé.
       float disc = 1.0 - smoothstep( mix( 0.62, 0.94, low ), 1.0, r );
       vec3 core = mix( vec3( 1.0, 0.99, 0.95 ), vec3( 1.0, 0.93, 0.70 ), low );
       vec3 limb = mix( vec3( 1.0, 0.97, 0.88 ), vec3( 1.0, 0.70, 0.36 ), low );
-      light = mix( min( light, 1.0 ), mix( core, limb, 1.0 - sqrt( max( 0.0, 1.0 - r * r ) ) ), disc * above );
-      return light * shining * ( 1.0 - 0.6 * cloud );
+      vec3 face = mix( core, limb, 1.0 - sqrt( max( 0.0, 1.0 - r * r ) ) );
+      // Dans l'espace, l'éclat sature en blanc : un disque teinté y ferait un anneau.
+      light = mix( min( light, 1.0 ), max( face, vec3( space ) ), disc * above );
+      light *= shining * ( 1.0 - 0.6 * cloud );
+      return vec4( light, max( light.r, max( light.g, light.b ) ) );
     }
 
     // Lune : rgb = lumière, a = part des étoiles masquée (disque, face sombre comprise, et voile de clarté).
@@ -367,10 +393,9 @@ const SkyShader = {
       vec3 toMoon = normalize( moonPosition );
       float cosSun = dot( toMoon, vSunDirection );
       float lit = 0.5 - 0.5 * cosSun; // part éclairée : 0 = nouvelle lune, 1 = pleine lune
-      float height = dot( toMoon, up );
-      float risen = smoothstep( -0.12, 0.05, height + horizonDip );
+      float risen = smoothstep( ${floats(RISE.moon)}, moonClearance );
       // Basse, l'air la dore comme le soleil.
-      vec3 air = mix( vec3( 1.0, 0.80, 0.56 ), vec3( 1.0 ), smoothstep( 0.0, 0.25, height ) );
+      vec3 air = mix( vec3( 1.0 ), vec3( 1.0, 0.80, 0.56 ), ( 1.0 - smoothstep( 0.0, 0.25, dot( toMoon, up ) ) ) * opacity );
 
       // Halo centré sur la partie éclairée. Il passe aussi DEVANT la face sombre : coupé au
       // bord du disque, il y découpait une ombre noire.
@@ -409,7 +434,9 @@ const SkyShader = {
       }
       // La clarté de la lune noie les astres voisins : la Voie lactée ne s'arrête donc pas net au
       // bord de la face sombre, qui se fond dans le ciel au lieu d'y faire une ombre.
-      float veil = sqrt( lit ) * risen * 0.95 * exp( -away / ( moonRadius * 5.0 ) );
+      // Sans air, pas de voile : il noircirait le fond choisi par l'hôte, et la face sombre cache
+      // simplement ce qu'il y a derrière elle.
+      float veil = opacity * sqrt( lit ) * risen * 0.95 * exp( -away / ( moonRadius * 5.0 ) );
       return vec4( light * moonIntensity, max( disc, veil ) * min( 1.0, moonIntensity ) );
     }
 
@@ -429,8 +456,9 @@ const SkyShader = {
       float sunsetAmount = ( 1.0 - smoothstep( ${floats(SUNSET.amount)}, sunHeight ) ) * sunset;
       gl_FragColor = vec4( 0.0, 0.0, 0.0, fade * daylight );
 
-      // Sauté quand rien n'en resterait : nuit pleine, ou coucher qui recouvre tout.
-      if ( daylight > 0.0 && sunsetAmount < 1.0 ) {
+      // Sauté quand rien n'en resterait : espace, nuit pleine, ou coucher qui recouvre tout.
+      bool airlit = opacity > 0.0 && daylight > 0.0;
+      if ( airlit && sunsetAmount < 1.0 ) {
         float zenithAngle = acos( skyHeight );
         float inverse = 1.0 / ( cos( zenithAngle ) + 0.15 * pow( 93.885 - ( ( zenithAngle * 180.0 ) / pi ), -1.253 ) );
         float sR = rayleighZenithLength * inverse;
@@ -473,30 +501,38 @@ const SkyShader = {
         #include <colorspace_fragment>
       }
 
-      if ( sunsetAmount > 0.0 && daylight > 0.0 ) {
-        gl_FragColor.rgb = mix( gl_FragColor.rgb, sunsetColor( direction, skyHeight, sunHeight ), sunsetAmount );
-      }
-
-      float above = smoothstep( -0.01, 0.0, upness + horizonDip );
-      if ( daylight > 0.0 ) {
+      float overcast = 0.0;
+      if ( airlit ) {
+        if ( sunsetAmount > 0.0 ) {
+          gl_FragColor.rgb = mix( gl_FragColor.rgb, sunsetColor( direction, skyHeight, sunHeight ), sunsetAmount );
+        }
         vec4 cloud = clouds( direction, upness, sunHeight, sunsetAmount );
         gl_FragColor.rgb = mix( gl_FragColor.rgb, cloud.rgb, cloud.a );
-        // Fusion « écran » : la lumière s'ajoute sans jamais saturer en aplat.
-        gl_FragColor.rgb = 1.0 - ( 1.0 - min( gl_FragColor.rgb, 1.0 ) ) * ( 1.0 - sunLight( direction, sunHeight, above, cloud.a ) );
+        overcast = cloud.a;
       }
 
       // De nuit, l'atmosphère se calcule en NOIR : opaque, elle cachait les étoiles sans rien
       // montrer. Elle devient transparente, et la nuit (couleurs d'écran) s'AJOUTE aux étoiles.
-      gl_FragColor.rgb *= gl_FragColor.a;
+      gl_FragColor.rgb = min( gl_FragColor.rgb, 1.0 ) * gl_FragColor.a;
       float night = ( 1.0 - daylight ) * fade;
       if ( night > 0.0 ) {
-        // Sous l'horizon (sol pas encore chargé, ou coupé par la distance de vue du mode
-        // piéton) : ni étoiles ni lune.
-        vec4 m = above > 0.0 && moonIntensity > 0.0 ? moon( direction ) : vec4( 0.0 );
         vec3 glow = mix( ${glsl(HORIZON.night)}, vec3( 0.02, 0.032, 0.075 ), pow( skyHeight, 0.45 ) );
-        gl_FragColor.rgb += ( glow * nightGlow + m.rgb * above ) * night;
-        gl_FragColor.a += max( m.a * above, 1.0 - above ) * night;
+        gl_FragColor.rgb += glow * nightGlow * night;
       }
+
+      // La lune se voit partout où l'air éclairé ne la noie pas : la nuit, et depuis l'espace.
+      // Sous l'horizon (sol pas encore chargé, ou coupé par la distance de vue du mode
+      // piéton) : ni étoiles ni lune.
+      float above = smoothstep( -0.01, 0.0, upness + horizonDip );
+      float unlit = 1.0 - gl_FragColor.a;
+      vec4 m = unlit > 0.0 && above > 0.0 && moonIntensity > 0.0 ? moon( direction ) : vec4( 0.0 );
+      gl_FragColor.rgb += m.rgb * above * unlit;
+      gl_FragColor.a += max( m.a * above * unlit, ( 1.0 - above ) * night );
+
+      // Soleil en dernier, sur l'air comme sur le vide. Fusion « écran » : la lumière s'ajoute sans
+      // jamais saturer en aplat.
+      vec4 sun = sunLight( direction, above, overcast );
+      gl_FragColor = 1.0 - ( 1.0 - min( gl_FragColor, 1.0 ) ) * ( 1.0 - sun );
     }`,
 }
 
@@ -508,8 +544,8 @@ const SkyShader = {
  * -0.9, tuiles -0.8…) : un matériau `transparent: true` rendrait APRÈS tous les opaques
  * et recouvrirait la carte. On reste donc dans la passe OPAQUE (`transparent: false`) à
  * `renderOrder -0.95` — juste après les étoiles, avant tout le reste, qui se peint alors
- * par-dessus. Le fondu vient du blending alpha (cf. `BACKGROUND`) ; à `opacity = 0` le ciel ne
- * dessine rien (le moteur le masque en amont). Le moteur pilote ses uniforms.
+ * par-dessus. Le fondu vient du blending alpha (cf. `BACKGROUND`) ; à `opacity = 0` il ne reste
+ * que le soleil et la lune. Le moteur pilote ses uniforms.
  */
 export class Sky extends Mesh {
   declare material: ShaderMaterial
