@@ -6,6 +6,33 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+### Ajouté
+
+- **Voie lactée et vraies constellations** : la carte du ciel profond de la NASA et les 6 331 étoiles
+  visibles à l'œil nu, orientées selon la date et le lieu. Réglages : `sky.night.stars`, `sky.night.milkyWay`.
+- **Soleil visible toute la journée** : disque et éclat, blancs en plein ciel, dorés près de l'horizon.
+  Réglages : `sky.sun.size`, `sky.sun.glow`.
+
+### Modifié
+
+- **Lune réelle** : photographie et relief de la sonde LRO (NASA), avec cratères le long de la limite
+  jour/nuit, teinte dorée près de l'horizon. Plus grande par défaut (`sky.night.moonSize` : 3 → 8).
+- **Ciel de jour** : bleu plus franc, horizon clair, zénith plus sombre en altitude.
+- **Nuages** : modelés par le soleil, teintés au coucher, avec de fins cirrus. Ils sont plus rares à `sky.clouds.coverage`
+  égal, sauf à `1`, toujours couvert (`sky.clouds.density` : 0,4 → 0,9).
+
+### Performance
+
+- **Vue de dessus** : le ciel n'est plus calculé quand l'horizon est hors cadre.
+- **Chargement à la demande** : lune, Voie lactée et étoiles (environ 130 Ko compressés) se téléchargent la
+  première fois que le ciel étoilé est à l'écran, vue globe comprise. Vue de dessus ou de jour près du
+  sol : rien.
+
+### Corrigé
+
+- **Ombre noire sur la lune** : sa face sombre découpait le halo ; elle se fond maintenant dans le ciel.
+- **Horizon du ciel décalé en vue inclinée de haut** : il se mesure depuis la caméra, plus depuis le point visé.
+
 ## [0.9.0] — 2026-12-21
 
 ### Ajouté

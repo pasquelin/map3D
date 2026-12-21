@@ -732,7 +732,7 @@ export class MapEngine {
     this.threeCamera = new THREE.PerspectiveCamera(opts.fov ?? CAMERA_FOV, 1, 1, 1e8)
     this.threeCamera.position.set(0, 0, 2e7)
     // Sous-système ciel : reçoit scène, caméra et projection ; monté plus bas (étoiles + dome).
-    this.sky = new SkyController(this.scene, this.threeCamera, this.projection)
+    this.sky = new SkyController(this.scene, this.threeCamera, this.projection, this.hazeColor, () => this.invalidate())
     const overlayDepth = this.config.performance.overlayDepth
     this.labelCamera = new THREE.PerspectiveCamera(
       this.threeCamera.fov,
@@ -925,8 +925,7 @@ export class MapEngine {
     // jamais réduite à un point. maxCameraDistance = distance caméra↔centre Terre.
     this.applyCameraLimits()
 
-    // Fond étoilé : ajouté à la scène, rendu en premier (renderOrder -1, sans
-    // écrire le depth) → toujours derrière la carte, sans altérer le pipeline.
+    // Voûte céleste : peinte en premier, sans profondeur → toujours derrière la carte.
     this.sky.mountStars()
 
     // Ciel atmosphérique : monté par-dessus les étoiles, mais invisible tant que l'altitude
@@ -2858,8 +2857,7 @@ export class MapEngine {
    * dans le hot path. La passe est identique pour les deux appelants.
    */
   private renderFrame(state: CameraState): void {
-    // Ciel : étoiles recalées sous le far courant, puis fondu + orientation du dome
-    // (sortie tôt et gratuite en vue globe).
+    // Ciel : fondu selon l'altitude, astres, et ce qui mérite d'être peint.
     this.sky.update(this.config.sky, state)
     /**
      * Brume du mode piéton : le décor doit se dissoudre dans ce qu'on voit DERRIÈRE lui,
@@ -2877,7 +2875,7 @@ export class MapEngine {
      */
     const fog = this.scene.fog
     if (fog) {
-      if (this.sky.active) this.sky.tintHaze(fog.color.copy(this.hazeColor))
+      if (this.sky.active) this.sky.tintHaze(fog.color)
       else this.renderer.getClearColor(fog.color)
     }
     this.renderer.render(this.scene, this.threeCamera)

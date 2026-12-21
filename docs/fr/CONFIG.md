@@ -422,7 +422,7 @@ Ordre de rendu three.js (`renderOrder`) par **famille de couches** : les dessins
 
 ## `sky` — Ciel atmosphérique procédural
 
-Ciel calculé (modèle de Preetham + nuages), **révélé en fondu quand on descend vers le sol en 3D**. En vue globe (haute altitude) il est invisible : seuls les étoiles et le fond d'espace restent — la vue depuis l'espace n'est jamais altérée. Le soleil est le vrai point subsolaire calculé pour `sky.date`, et le lieu vient du centre visé : voyager d'un continent à l'autre change le jour et la nuit. De nuit, les étoiles restent visibles jusqu'au sol et la lune éclaire le ciel. Aucune couleur à régler ici — le jour est calculé physiquement à partir de ces paramètres ; le coucher et la nuit ont leurs teintes propres.
+Ciel calculé (modèle de Preetham + nuages), **révélé en fondu quand on descend vers le sol en 3D**. En vue globe (haute altitude) il est invisible : seuls les étoiles, la Voie lactée et le fond d'espace restent — la vue depuis l'espace n'est jamais altérée. Le soleil est le vrai point subsolaire calculé pour `sky.date`, et le lieu est celui de la caméra : voyager d'un continent à l'autre change le jour et la nuit. De nuit, les étoiles restent visibles jusqu'au sol et la lune éclaire le ciel. Aucune couleur à régler ici — le jour est calculé physiquement à partir de ces paramètres ; le coucher et la nuit ont leurs teintes propres.
 
 | Clé | Description | Défaut |
 |---|---|---|
@@ -432,16 +432,22 @@ Ciel calculé (modèle de Preetham + nuages), **révélé en fondu quand on desc
 | `sky.mieCoefficient` | Diffusion de Mie — force du halo autour du soleil. | `0.005` |
 | `sky.mieDirectionalG` | Directionnalité de Mie (0..1) — concentration du halo solaire. | `0.8` |
 | `sky.clouds.coverage` | Couverture nuageuse : `0` = ciel dégagé, `1` = couvert. | `0.35` |
-| `sky.clouds.density` | Opacité des nuages (0..1). | `0.4` |
+| `sky.clouds.density` | Opacité des nuages (0..1). | `0.9` |
 | `sky.clouds.scale` | Échelle du motif de nuages (plus petit = nuages plus grands). | `0.0002` |
 | `sky.clouds.elevation` | Élévation apparente de la couche (0..1). | `0.5` |
 | `sky.fade.start` | Altitude caméra (m) au-dessus de laquelle le ciel est invisible (vue globe intacte). | `500000` |
 | `sky.fade.end` | Altitude caméra (m) en dessous de laquelle le ciel est plein. `start` doit être > `end`. | `90000` |
 | `sky.date` | Instant (ms epoch, comme `Date.now()`) qui fixe la position du soleil et de la lune. `0` = l'heure de montage de la carte, figée. Une valeur > 0 fige un instant précis (déterministe). | `0` |
 | `sky.sunset` | Couleurs du lever et du coucher (orange, rose, mauve), quand le soleil est bas. `0` = modèle physique seul, plus terne ; `1` = pleines couleurs. | `1` |
+| `sky.sun.size` | Taille apparente du soleil (`1` = taille réelle, quelques pixels ; minimum). | `6` |
+| `sky.sun.glow` | Force de l'éclat autour du disque : `0` = disque seul, `1` = normale. | `1` |
 | `sky.night.glow` | Lueur bleutée de l'atmosphère de nuit : `0` = noir d'encre, `1` = normale. | `1` |
+| `sky.night.stars` | Éclat des étoiles : les 6 331 visibles à l'œil nu, à leur vraie place (vraies constellations). `0` = aucune. | `1` |
+| `sky.night.milkyWay` | Éclat de la Voie lactée (carte de la NASA). `0` = aucune. | `1` |
 | `sky.night.moon` | Éclat de la lune et de son halo, à sa position et sa phase réelles. `0` = pas de lune. | `1` |
-| `sky.night.moonSize` | Taille apparente de la lune (`1` = taille réelle, quelques pixels ; minimum). | `3` |
+| `sky.night.moonSize` | Taille apparente de la lune (`1` = taille réelle, quelques pixels ; minimum). | `8` |
+
+> **Chargement.** La lune, la Voie lactée et les étoiles (environ 130 Ko compressés) sont dans des fichiers à part du paquet. Ciel activé, vue de dessus ou de jour près du sol, la carte ne les télécharge pas. Elle demande les étoiles et la Voie lactée la première fois que le ciel étoilé est à l'écran, vue globe comprise, et la lune à la première nuit près du sol. `sky.enabled: false` éteint aussi la Voie lactée. Quand l'horizon est hors cadre (vue de dessus), le ciel n'est pas calculé. Une politique de sécurité (CSP) doit autoriser `img-src data:`.
 
 ## `pedestrian` — Mode piéton / première personne
 

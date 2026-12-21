@@ -659,6 +659,20 @@ SOFTWARE.
 
 ---
 
+### Sky imagery and star catalogue
+
+Reduced copies embedded in `dist/` (see `scripts/make-sky-assets.py`):
+
+- **Moon colour and relief** — *CGI Moon Kit*, NASA's Scientific Visualization Studio, from Lunar
+  Reconnaissance Orbiter data (LROC, LOLA). https://svs.gsfc.nasa.gov/4720
+- **Milky Way** — *Deep Star Maps 2020*, NASA/Goddard Space Flight Center Scientific Visualization
+  Studio; Gaia DR2: ESA/Gaia/DPAC. https://svs.gsfc.nasa.gov/4851
+- **Stars** — *The Bright Star Catalogue, 5th Revised Ed.*, D. Hoffleit and W. H. Warren Jr., 1991,
+  Yale University Observatory. http://tdc-www.harvard.edu/catalogs/bsc5.html
+
+NASA content, texture maps included, is generally not subject to copyright in the United States
+(https://www.nasa.gov/nasa-brand-center/images-and-media/). NASA does not endorse this project.
+
 ## Required, not bundled
 
 Peer dependencies: the consuming project provides them, and this library does not ship a copy.

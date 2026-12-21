@@ -329,9 +329,13 @@ const CONFIG_META: Readonly<Record<string, LeafMeta>> = {
   'sky.fade.start': { min: 100_000, max: 2_000_000, step: 10_000 },
   'sky.fade.end': { min: 10_000, max: 500_000, step: 10_000 },
   'sky.sunset': { min: 0, max: 1, step: 0.05 },
+  'sky.sun.size': { min: 1, max: 20, step: 0.5 },
+  'sky.sun.glow': { min: 0, max: 2, step: 0.1 },
   'sky.night.glow': { min: 0, max: 3, step: 0.1 },
+  'sky.night.stars': { min: 0, max: 2, step: 0.1 },
+  'sky.night.milkyWay': { min: 0, max: 2, step: 0.1 },
   'sky.night.moon': { min: 0, max: 3, step: 0.1 },
-  'sky.night.moonSize': { min: 1, max: 10, step: 0.5 },
+  'sky.night.moonSize': { min: 1, max: 20, step: 0.5 },
   // Epoch ms, 0 = maintenant : champ nombre libre (aucune borne n'aurait de sens).
 
   // Mode piéton. Le suffixe `…Meters` déduit [0, def×4] AU PAS DE 1 : beaucoup trop
