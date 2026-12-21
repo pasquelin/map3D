@@ -8,7 +8,7 @@ export const skyDefaults: SkyConfig = {
   mieCoefficient: 0.005,
   mieDirectionalG: 0.8,
   // Couverture modérée, nuages statiques (pas d'animation temporelle).
-  clouds: { coverage: 0.35, density: 0.4, scale: 0.0002, elevation: 0.5 },
+  clouds: { coverage: 0.35, density: 0.9, scale: 0.0002, elevation: 0.5 },
   // Fondu haut dans la descente : au-delà de 500 km, espace étoilé pur ; sous 90 km,
   // ciel plein. La bande couvre toute l'entrée en atmosphère sans jamais toucher la
   // vue globe (altitude ≈ rayon terrestre).
@@ -16,6 +16,7 @@ export const skyDefaults: SkyConfig = {
   // 0 = heure de montage, figée (cf. SkyConfig.date).
   date: 0,
   sunset: 1,
-  // Lune trois fois plus grande que nature : à taille réelle elle ferait quelques pixels.
-  night: { glow: 1, moon: 1, moonSize: 3 },
+  // Astres plus grands que nature : à taille réelle, ils feraient quelques pixels à l'écran.
+  sun: { size: 6, glow: 1 },
+  night: { glow: 1, stars: 1, milkyWay: 1, moon: 1, moonSize: 8 },
 }

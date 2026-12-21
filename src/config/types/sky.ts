@@ -1,10 +1,10 @@
 /**
  * Ciel atmosphérique procédural (modèle de Preetham + nuages), révélé en FONDU quand on
- * descend vers le sol en 3D. En vue globe (haute altitude) il est invisible : seules les
- * étoiles et le fond d'espace restent — la vue depuis l'espace n'est jamais altérée.
+ * descend vers le sol en 3D. En vue globe (haute altitude) il est invisible : seuls les
+ * étoiles, la Voie lactée et le fond d'espace restent — la vue depuis l'espace n'est jamais altérée.
  *
- * Le soleil est le vrai point subsolaire calculé pour `date` ; le lieu vient du centre
- * visé, donc voyager d'un continent à l'autre change le jour/la nuit. De nuit, les étoiles
+ * Le soleil est le vrai point subsolaire calculé pour `date` ; le lieu est celui de
+ * la caméra, donc voyager d'un continent à l'autre change le jour/la nuit. De nuit, les étoiles
  * restent visibles et la lune est à sa vraie place. Aucune couleur à
  * régler ici : le jour est calculé physiquement ; le coucher et la nuit ont leurs teintes propres.
  */
@@ -48,10 +48,21 @@ export type SkyConfig = {
    * `0` = modèle physique seul, plus terne ; `1` = pleines couleurs.
    */
   sunset: number
+  /** Disque du soleil, visible du lever au coucher. */
+  sun: {
+    /** Taille apparente (`1` = taille réelle, minimum). */
+    size: number
+    /** Force de l'éclat autour du disque : `0` = disque seul, `1` = normale. */
+    glow: number
+  }
   /** Ciel de nuit : étoiles, lueur de l'horizon et lune, à sa position et sa phase réelles. */
   night: {
     /** Lueur bleutée de l'atmosphère de nuit : `0` = noir d'encre, `1` = normale. */
     glow: number
+    /** Éclat des étoiles (vraies constellations). `0` = aucune. */
+    stars: number
+    /** Éclat de la Voie lactée. `0` = aucune. */
+    milkyWay: number
     /** Éclat de la lune et de son halo. `0` = pas de lune. */
     moon: number
     /** Taille apparente de la lune (`1` = taille réelle, minimum). */

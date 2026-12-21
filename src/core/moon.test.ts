@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEG2RAD, RAD2DEG } from './math'
-import { sublunarPoint } from './moon'
+import { siderealAngle, sublunarPoint } from './moon'
 import { subsolarPoint } from './sun'
 
 /** Angle (degrés) entre la lune et le soleil vus du centre de la Terre. */
@@ -32,5 +32,12 @@ describe('sublunarPoint', () => {
       expect(p.lng).toBeGreaterThanOrEqual(-180)
       expect(p.lng).toBeLessThan(180)
     }
+  })
+})
+
+describe('siderealAngle', () => {
+  it('donne l’heure sidérale de Greenwich des éphémérides', () => {
+    // Meeus, « Astronomical Algorithms », ex. 12.a : 10 avril 1987, 0 h UTC → 13 h 10 min 46 s.
+    expect(siderealAngle(new Date('1987-04-10T00:00:00Z'))).toBeCloseTo(197.693 - 360, 1)
   })
 })
