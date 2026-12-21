@@ -8,12 +8,22 @@ import { DEG2RAD, normalizeLng, RAD2DEG } from './math'
 /** Jours écoulés entre l'époque Unix et J2000 (1ᵉʳ janvier 2000, 12 h UTC). */
 const J2000_DAYS = 10957.5
 
+const daysSinceJ2000 = (date: Date): number => date.getTime() / 86_400_000 - J2000_DAYS
+
+/**
+ * Heure sidérale de Greenwich (degrés modulo 360, négatif avant 2000) : la rotation de la Terre
+ * par rapport aux étoiles.
+ */
+export function siderealAngle(date: Date): number {
+  return (280.46062 + 360.98564737 * daysSinceJ2000(date)) % 360
+}
+
 /**
  * Point sublunaire pour une date (UTC). Série réduite aux termes principaux (équation du
  * centre, évection, variation) : ~0,5° d'erreur, le diamètre apparent de la lune.
  */
 export function sublunarPoint(date: Date): LatLng {
-  const d = date.getTime() / 86_400_000 - J2000_DAYS
+  const d = daysSinceJ2000(date)
   const sin = (deg: number) => Math.sin(deg * DEG2RAD)
   const cos = (deg: number) => Math.cos(deg * DEG2RAD)
 
@@ -29,6 +39,5 @@ export function sublunarPoint(date: Date): LatLng {
   const x = cos(lat) * cos(lon)
   const y = cos(tilt) * cos(lat) * sin(lon) - sin(tilt) * sin(lat)
   const z = sin(tilt) * cos(lat) * sin(lon) + cos(tilt) * sin(lat)
-  const sidereal = 280.46062 + 360.98564737 * d
-  return { lat: Math.asin(z) * RAD2DEG, lng: normalizeLng(Math.atan2(y, x) * RAD2DEG - (sidereal % 360)) }
+  return { lat: Math.asin(z) * RAD2DEG, lng: normalizeLng(Math.atan2(y, x) * RAD2DEG - siderealAngle(date)) }
 }
