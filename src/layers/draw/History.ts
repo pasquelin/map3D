@@ -9,11 +9,14 @@ import { defaultConfig } from '../../config/defaultConfig'
  * (création, suppression, transformation, style) ; un push identique au sommet
  * est ignoré (évite les entrées fantômes au montage).
  */
-type Entry = { snap: Drawing[]; json: string }
+type Entry = { snap: Drawing[]; json: string | null }
+
+/** Forme sérialisée d'une entrée, recalculée seulement si elle manque. */
+const jsonOf = (e: Entry): string => (e.json ??= JSON.stringify(e.snap))
 
 const toEntry = (state: readonly Drawing[]): Entry => {
   try {
-    return { snap: structuredClone(state) as Drawing[], json: JSON.stringify(state) }
+    return { snap: structuredClone(state) as Drawing[], json: null }
   } catch (cause) {
     // Seul `meta` (opaque, fourni par l'app hôte) peut contenir une valeur non
     // clonable. Le `DataCloneError` brut ne désignerait pas le coupable, et il
@@ -50,9 +53,12 @@ export class History {
   /** Snapshot de l'état AVANT une mutation — vide la pile redo. */
   push(state: readonly Drawing[]): void {
     const entry = toEntry(state)
-    // La forme sérialisée est conservée avec chaque snapshot : l'idempotence
-    // coûte une comparaison de chaîne, pas une re-sérialisation du sommet.
-    if (this.past[this.past.length - 1]?.json === entry.json) return
+    const top = this.past[this.past.length - 1]
+    if (top) {
+      if (jsonOf(top) === jsonOf(entry)) return
+      // Seul le sommet se compare : garder les autres doublerait la mémoire de la pile.
+      top.json = null
+    }
     this.past.push(entry)
     if (this.past.length > this.depth) this.past.shift()
     this.future = []
@@ -60,18 +66,39 @@ export class History {
 
   /** État à restaurer, ou null. `current` part sur la pile redo. */
   undo(current: readonly Drawing[]): Drawing[] | null {
-    const prev = this.past.pop()
-    if (!prev) return null
-    this.future.push(toEntry(current))
-    return prev.snap
+    return this.step(this.past, this.future, current)
   }
 
   /** État à restaurer, ou null. `current` repart sur la pile undo. */
   redo(current: readonly Drawing[]): Drawing[] | null {
-    const next = this.future.pop()
-    if (!next) return null
-    this.past.push(toEntry(current))
-    return next.snap
+    return this.step(this.future, this.past, current)
+  }
+
+  /** Dépile jusqu'à un état DIFFÉRENT de l'actuel : `rebase` a pu en rendre d'identiques. */
+  private step(from: Entry[], to: Entry[], current: readonly Drawing[]): Drawing[] | null {
+    if (from.length === 0) return null
+    const now = toEntry(current)
+    let entry = from.pop()
+    while (entry && jsonOf(entry) === jsonOf(now)) entry = from.pop()
+    if (!entry) return null
+    now.json = null
+    to.push(now)
+    return entry.snap
+  }
+
+  /**
+   * Reporte dans TOUTE la pile un changement venu de l'app hôte (`silent`).
+   *
+   * Sans lui, chaque synchronisation s'annulait au Ctrl+Z : les données du serveur
+   * disparaissaient de la carte, et l'événement émis demandait à l'hôte de les supprimer.
+   */
+  rebase(apply: (snap: Drawing[]) => Drawing[]): void {
+    for (const stack of [this.past, this.future]) {
+      for (const entry of stack) {
+        entry.snap = apply(entry.snap)
+        entry.json = null
+      }
+    }
   }
 
   /** Oublie tout — l'import GeoJSON (remplacement par l'app hôte) n'est pas annulable. */
