@@ -121,6 +121,7 @@ export const defaultLabels: MapLabels = {
     view: 'Vue',
     viewHint: 'Position, orientation, type de carte et couches affichées',
     hasView: 'Ce template rouvre sa vue',
+    error: 'L’opération a échoué',
   },
   search: {
     placeholder: 'Rechercher sur la carte…',

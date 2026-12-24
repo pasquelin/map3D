@@ -59,6 +59,14 @@
         "Documentation"
       ],
       [
+        "docs/en/GETTING_STARTED.md",
+        "Getting started"
+      ],
+      [
+        "docs/en/TROUBLESHOOTING.md",
+        "Troubleshooting"
+      ],
+      [
         "docs/en/MARKERS.md",
         "Markers"
       ],

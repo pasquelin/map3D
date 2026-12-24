@@ -52,7 +52,7 @@ export const CSS_SYMBOLS = `
    pastille à la couleur du trait (posée par le core) qui la relie à SA forme. Deux
    lignes possibles : nom du catalogue, puis nom propre (commentaire) de la forme. */
 .m3d-symgraphic-label{position:absolute;left:0;top:0;background:var(--m3d-panel);
-  color:var(--m3d-text);border:1px solid var(--m3d-border);backdrop-filter:blur(12px);
+  color:var(--m3d-text);border:1px solid var(--m3d-border);backdrop-filter:var(--m3d-surface-filter);
   border-left:4px solid var(--m3d-symgraphic-color,var(--m3d-accent));
   font-size:var(--m3d-size-xs);font-weight:var(--m3d-weight-semibold);padding:3px 9px;
   border-radius:var(--m3d-radius-sm);white-space:pre-line;text-align:center;line-height:1.35;

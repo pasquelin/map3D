@@ -102,7 +102,7 @@ const off = engine.on('viewport', (view) => refetch(view.bounds))
 | `viewport` | `MapView` | after settling |
 | `click` | `{ latLng, originalEvent }` | click on the map |
 | `dragmode` | `'pan' \| 'rotate'` | mode change |
-| `basemap` | `{ mode, traffic, canPlan, can3d, trafficAvailable, canPickBuildings }` | basemap **or capability** change |
+| `basemap` | `{ mode, traffic, canPlan, can3d, trafficAvailable, canPickBuildings, credits }` | basemap **or capability** change |
 | `pedestrian` | `PedestrianState` | entering/leaving pedestrian mode, immersion, availability, noticeable rotation — see `usePedestrian` ([HOOKS.md](HOOKS.md)) |
 | `buildingpickmode` | `boolean` | the "pick a building" tool was just armed or disarmed |
 | `buildingclick` | `{ hit: { ref, info }, originalEvent }` | a building in the internal volume was clicked, tool active — see [BUILDINGS.md](BUILDINGS.md) |
@@ -123,10 +123,11 @@ have nothing to switch on.
 |---|---|
 | `mode` | `'plan'` (flat map) or `'3d'` (volume) |
 | `traffic` | traffic layer on |
-| `canPlan` | a flat map is servable: Google key with `external`, `origin` with `internal`. Without it the basemap button group has nothing to offer |
+| `canPlan` | a flat map is servable: Google key with `external`, your `origin` or the public service with `internal`. Without it the basemap button group has nothing to offer |
 | `can3d` | volume is servable: photorealistic tileset with `external`, terrain/buildings with `internal`. **Informational** — hides no button |
 | `trafficAvailable` | traffic offerable: 2D basemap present, not in 3D mode, served by Google — or an internal basemap that can **borrow** it (Google key + `providers.tiles.trafficViaExternal`) |
 | `canPickBuildings` | a building is **pickable**: internal volume (extruded MVT footprints, each with its own identity) — the external photorealistic mesh is out of reach by nature, a single fused mesh with nothing to tell buildings apart |
+| `credits` | legal credits (`{ label, url }`) owed by the tiles **on screen**; the map displays them bottom right, empty with Google |
 
 `engine.supportsBasemap2d` is still available: it is the historical alias of `canPlan`.
 `setMapMode('plan')` without `canPlan`, like `setTrafficVisible(true)` without
@@ -435,6 +436,7 @@ nothing.
 | `MapMath` | `altitudeForZoom`, `zoomForAltitude`, `clamp`, `metersPerPixelAt`, easings… |
 | `CAMERA_FOV`, `TILE_SIZE` | single-source constants |
 | `fetchWithPolicy(url, init, policy)` / `HttpError` | timeout, retries, **jittered** exponential backoff |
+| `fetchJsonWithPolicy<T>(url, init, policy)` | same, and reads the JSON body under the same timeout. Prefer it for JSON: `fetchWithPolicy` returns as soon as headers arrive |
 | `setGeometryWarner(fn \| null)` | redirect (or silence) geometry warnings |
 | `injectStyles()`, `themeToVars()`, `configToVars()`, `tilesFilterCss()` | stylesheet and CSS variables |
 | `svgToDataUri(svg)` | SVG → data-URI, idempotent |

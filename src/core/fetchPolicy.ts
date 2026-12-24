@@ -58,26 +58,18 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 const backoffFor = (base: number, attempt: number): number =>
   base <= 0 ? 0 : Math.round(base * 2 ** attempt * (1 + Math.random() * 0.5))
 
-/**
- * `fetch` avec timeout par tentative et réessais espacés d'un backoff exponentiel.
- *
- * Le `signal` de l'appelant reste maître : il annule la tentative en cours, **et**
- * l'attente entre deux tentatives, **et** interrompt la boucle — une frappe qui
- * continue ne doit pas laisser trois tentatives périmées se dérouler en fond. Le
- * timeout est propre à chaque tentative, d'où un `AbortController` neuf à chaque
- * tour : réutiliser le même ferait avorter instantanément tous les réessais suivant
- * le premier timeout.
- *
- * @param label Nom court du service, pour le message d'erreur.
- */
-export async function fetchWithPolicy(
+/** Forme commune aux deux entrées publiques ; `read` tourne SOUS le délai et l'abandon. */
+async function request<T>(
   url: string,
   init: RequestInit,
   policy: FetchPolicy,
-  signal?: AbortSignal,
-  label = 'fetch',
-): Promise<Response> {
+  signal: AbortSignal | undefined,
+  label: string,
+  read: (res: Response) => T | Promise<T>,
+): Promise<T> {
   const attempts = Math.max(0, Math.round(policy.retries)) + 1
+  // Une requête acceptée n'est rejouée que si elle est sans effet : un POST créerait un doublon.
+  const replayable = (init.method ?? 'GET').toUpperCase() === 'GET'
   let lastError: unknown
   for (let i = 0; i < attempts; i++) {
     signal?.throwIfAborted()
@@ -88,19 +80,25 @@ export async function fetchWithPolicy(
       policy.timeoutMs > 0
         ? setTimeout(() => ctrl.abort(new Error(`${label}: délai dépassé (${policy.timeoutMs} ms)`)), policy.timeoutMs)
         : undefined
+    let accepted = false
     try {
       const res = await fetch(url, { ...init, signal: ctrl.signal })
-      if (res.ok) return res
+      if (res.ok) {
+        accepted = true
+        return await read(res)
+      }
       const err = new HttpError(res.status, `${label} ${res.status}`)
-      if (FATAL_STATUS.has(res.status)) throw err
       // Corps abandonné : sans cette annulation, le flux d'une réponse d'erreur reste
       // ouvert jusqu'au ramasse-miettes, et chaque réessai en laisse un de plus.
       void res.body?.cancel().catch(() => {})
+      if (FATAL_STATUS.has(res.status)) throw err
       lastError = err
     } catch (e) {
       // Abandon voulu par l'appelant : on propage tel quel, ce n'est pas un échec.
       if (signal?.aborted) throw e
       if (e instanceof HttpError && FATAL_STATUS.has(e.status)) throw e
+      // Réponse reçue mais illisible : la redemander rendrait le même corps.
+      if (e instanceof SyntaxError || (accepted && !replayable)) throw e
       lastError = e
     } finally {
       clearTimeout(timer)
@@ -111,4 +109,45 @@ export async function fetchWithPolicy(
     if (pause > 0) await delay(pause, signal)
   }
   throw lastError instanceof Error ? lastError : new Error(`${label}: échec après ${attempts} tentative(s)`)
+}
+
+/**
+ * `fetch` avec timeout par tentative et réessais espacés d'un backoff exponentiel.
+ *
+ * Le `signal` de l'appelant reste maître : il annule la tentative en cours, **et**
+ * l'attente entre deux tentatives, **et** interrompt la boucle — une frappe qui
+ * continue ne doit pas laisser trois tentatives périmées se dérouler en fond. Le
+ * timeout est propre à chaque tentative, d'où un `AbortController` neuf à chaque
+ * tour : réutiliser le même ferait avorter instantanément tous les réessais suivant
+ * le premier timeout.
+ *
+ * ⚠️ Rend la main dès les EN-TÊTES : la lecture du corps n'est plus couverte par le délai.
+ * Pour du JSON, préférer `fetchJsonWithPolicy`.
+ *
+ * @param label Nom court du service, pour le message d'erreur.
+ */
+export async function fetchWithPolicy(
+  url: string,
+  init: RequestInit,
+  policy: FetchPolicy,
+  signal?: AbortSignal,
+  label = 'fetch',
+): Promise<Response> {
+  return request(url, init, policy, signal, label, (res) => res)
+}
+
+/**
+ * `fetchWithPolicy` + lecture du corps JSON, sous le MÊME délai et le même abandon.
+ *
+ * Un réseau qui se fige après les en-têtes laissait sinon `res.json()` en attente sans
+ * limite : une session de tuiles jamais établie, donc un fond de carte bloqué.
+ */
+export async function fetchJsonWithPolicy<T = unknown>(
+  url: string,
+  init: RequestInit,
+  policy: FetchPolicy,
+  signal?: AbortSignal,
+  label = 'fetch',
+): Promise<T> {
+  return request(url, init, policy, signal, label, (res) => res.json() as Promise<T>)
 }

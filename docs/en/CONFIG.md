@@ -30,7 +30,13 @@ compile error.
 
 | Key | Description | Default |
 |---|---|---|
-| `providers.internal.origin` | Origin of the self-hosted server (scheme + host + port, no trailing `/`), substituted for `{origin}` in ALL internal templates — 2D basemap **and** volume, which come from the same server. ⚠️ The default is THE PROJECT's production server, not a public service: a third-party host **must** set its own, or pick the `'external'` providers. Empty, the `'internal'` providers stay inert. | `'https://map.gosecure.site'` |
+| `providers.internal.origin` | Origin of your self-hosted server (scheme + host + port, no trailing `/`), substituted for `{origin}` in ALL internal templates — 2D basemap **and** volume, which come from the same server. Empty, the public services of `providers.public` take over. | `''` |
+| `providers.internal.attribution` | Credits displayed for YOUR tiles, as `{ label, url }`. OpenStreetMap data requires one. | `[]` |
+| `providers.public.tiles.url` | Public raster basemap, used while no server is given. Empty = no public basemap. | `'https://tile.openstreetmap.org/{z}/{x}/{y}.png'` |
+| `providers.public.tiles.maxZoom` | Last level this service provides; caps `providers.tiles.maxZoom`. | `19` |
+| `providers.public.tiles.attribution` | Credits it requires, always displayed. | © OpenStreetMap contributors |
+| `providers.public.buildings.url` | Public vector tiles (OpenMapTiles schema) the buildings come from. Empty = no public buildings. | `'https://tiles.openfreemap.org/planet/latest/{z}/{x}/{y}.pbf'` |
+| `providers.public.buildings.attribution` | Credits it requires, always displayed in 3D. | OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors |
 | `providers.internal.elevationEpsilon` | Ground-elevation change (m) below which the raster basemap and the volumes are NOT rebuilt. Elevation is baked into both layers' geometry: tracking it to the centimetre would replay the whole cache every frame. Shared setting — both must use the exact same reference. ⚠️ Was a literal copied into both layers. | `1` |
 | `providers.tiles.provider` | Basemap tile provider: `'external'` (Google Map Tiles, session + key, traffic available) or `'internal'` (self-hosted server, plain XYZ URLs, no key, no quota; traffic only by borrowing, see `trafficViaExternal`). See [TILES.md](TILES.md). | `'internal'` |
 | `providers.tiles.internalTileUrl` | URL template for an internal raster tile — `{origin}`, `{style}`, `{z}`, `{x}`, `{y}` and `{r}` are substituted. No query string is appended: the internal server signs nothing. | `'{origin}/styles/{style}/{z}/{x}/{y}{r}.png'` |
@@ -600,6 +606,6 @@ shares its scope: it appears and disappears with it, with no key of its own.
 
 | Key | Description | Default |
 |---|---|---|
-| `toolbar.minZoom` | Zoom below which the bar retracts — below it, drawing no longer makes sense (globe view). | `5` |
+| `toolbar.minZoom` | Zoom below which the bar retracts — below it, drawing no longer makes sense (globe view). It opens at the exact threshold and retracts `performance.markerZoomBand` lower. | `5` |
 | `toolbar.autoHide.erase` | Remove the eraser — and its “Clear all” row — while no allowed target is on screen. | `true` |
 | `toolbar.autoHide.history` | Remove “Undo” and “Redo” while there is nothing to undo or redo, instead of greying them out. Each hides on its own account; the keyboard shortcut does not depend on the bar. | `true` |

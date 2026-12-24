@@ -29,14 +29,16 @@
 - **Photorealistic 3D**: Google Photorealistic 3D Tiles, either directly (`<Map googleMapsApiKey>`)
   or via **Cesium ion** through a **separate entry** the core never imports:
   `import { cesiumIon } from '@pasquelin/map3d/cesium-ion'` then
-  `<Map tileset3d={cesiumIon({ token })} />` (`assetId` optional; `VITE_CESIUM_ION_TOKEN` in the
+  `<Map tileset3d={cesiumIon({ token })} />` — both need `config.providers.tiles3d.provider: 'external'`,
+  the default volume being `'internal'` (`assetId` optional; `VITE_CESIUM_ION_TOKEN` in the
   example). With a missing or empty token `cesiumIon()` returns `undefined` — no source, the map
   keeps the Google key or the fallback globe — so an optional token needs no guard. Under React
   Server Components, call it in a client component (the source carries a function). An app that
   does not import that entry bundles nothing from Cesium. There is **no**
   `cesiumIonToken` / `cesiumIonAssetId` prop and no `providers.tiles3d.cesiumIonAssetId` setting
   (removed in 0.7.0). Ellipsoid globe fallback when neither a source nor a key is set. The 2D
-  basemap comes from Google **or** a self-hosted XYZ server, chosen by config alone.
+  basemap needs no key: OpenStreetMap by default, or Google, or your own XYZ server
+  (`providers.internal.origin`), chosen by config alone. The map displays the credits those tiles require.
 - **"Latest ref pattern" is intentional**: state lives in `MapEngine`, not React. The
   `ref.current = props` on render, read by a long-lived handler, is deliberate — do not convert
   it into React state.
@@ -97,6 +99,8 @@ generic onto the call site (typing `icon`, `menu`, `tooltip`). `<Map>` mounts th
 
 ## Guides
 
+- [GETTING_STARTED](docs/en/GETTING_STARTED.md): install, first map, Vite / Next.js / Electron, choosing a basemap before deploying, photorealistic 3D, production checklist
+- [TROUBLESHOOTING](docs/en/TROUBLESHOOTING.md): symptom → cause → fix
 - [MARKERS](docs/en/MARKERS.md): points, `MarkerData`, clustering, selection, following, threshold decor, repositioning, dock, performance
 - [ZONES](docs/en/ZONES.md): ground-draped zones and shapes, volumetric extrusion, geodesic predicates, framing, paths
 - [CATALOG](docs/en/CATALOG.md): remote reference sets — paginated browse sources (aggregates with children, tri-state checkboxes, shapes and markers) **or** viewport-driven toggle sources, persistence
@@ -123,6 +127,7 @@ generic onto the call site (typing `icon`, `menu`, `tooltip`). `<Map>` mounts th
 - [THEME](docs/en/THEME.md): `MapTheme` — what you **see**: colors, sizes, rhythm
 - [LABELS](docs/en/LABELS.md): `MapLabels` — every **text string** and formatting rule (units, distances, durations)
 - [PROPS](docs/en/PROPS.md): React component props
+- [API](https://github.com/pasquelin/map3D/blob/main/docs/en/API.md): every export with its exact TypeScript declaration (generated; not included in `llms-full.txt`)
 
 ## Public API — map by domain (every value export of `src/index.ts`, all from `'@pasquelin/map3d'`; the one separate entry, `'@pasquelin/map3d/cesium-ion'`, is listed under Tiles)
 
@@ -131,7 +136,7 @@ generic onto the call site (typing `icon`, `menu`, `tooltip`). `<Map>` mounts th
 - **Hooks**: context `useMap`, `useTheme`, `useLabels`, `useConfig`; camera `useCamera` / `useCameraCommands`, `useViewport`, `useZoomGate`, `useMapEvents`; data `useLiveData`, `useTags` / `useTagSelection`; tools `useDrawing`, `useDrawSettings`, `useLens`, `usePedestrian`, `useGraticule`, `useRelations`, `useCapture`; catalog `useCatalog` / `useCatalogSettings` / `useCatalogToggle` / `useCatalogClear` / `useCatalogSourceCount` / `useCatalogSources` / `useCatalogSource`; plugins `usePlugins`, `useBuildingEnrichment`; `useTemplates`; `usePreferences`; drag `useDraggable` / `useDropZone` / `useMapDropZone` / `useRepositionable` / `useDraggablePanel`.
 - **Core (no React)**: `MapEngine` (`MapEngineOptions` incl. `landColor`; `WHEEL_SURFACE_ATTR` marks a host overlay whose wheel zooms the map), `Camera`, `Projection`, `EnuFrame`, `MapMath` (namespace), `altitudeForZoom` / `zoomForAltitude`, constants `CAMERA_FOV` / `TILE_SIZE`; bounds `boundsOfLatLngs`, `boundsOfCircle`, `boundsOfShape` / `boundsOfShapes`, `boundsOfMarkers`, `boundsAround`, `boundsContains`, `unionBounds`, `centerOfBounds`, `lngSpanDeg`, `altitudeForBounds`; registries `SelectableRegistry` (`SELECTABLE_KINDS`, `kindAllowed`), `ErasableRegistry`, `DragRegistry`, `MarkerRegistry`, `CounterRegistry`, `SearchRegistry`, `AnchorHeightCache`, `ClusterEngine`; `setGeometryWarner` (route non-finite geometry warnings to the host log, or `null`); `VERSION`.
 - **Data**: types `Viewport`, `DataSource`, `MarkerData`, `StaticMarker`; `ViewportController` (`ViewportControllerOptions`: `debounce`, `onError`), `diffById`; tag helpers `tagColor`, `countTags`, `markerColorOf`, `tagColorOf`.
-- **Config / theme / labels**: shortcut types `ShortcutsConfig` / `ControlShortcuts` / `DrawToolShortcuts` / `NavigateShortcuts` / `PedestrianShortcuts`; `defaultConfig`, `mergeConfig`, `resolveLocale` / `resolveRegion`; `defaultTheme`, `mergeTheme`, `themeToVars`, `configToVars`, `tilesFilterCss`, `injectStyles`; `defaultLabels`, `mergeLabels`, `imperialMeasure`, `formatLabel`, `formatCount`, `symbolText`, formatters `makeDistanceFormatter` / `makeDurationFormatter` / `makeLinkLabelFormatter` / `makeReadoutFormatter` / `makeStatFormatter` (+ `statLabel`, `statLevel`, `isCameraField`); quality `detectDeviceCaps`, `detectQuality`, `qualityPreset`; preferences `defaultPreferences`, `preferencesToPartialConfig`, `usePreferences`; network `fetchWithPolicy` (`FetchPolicy`), `HttpError`, `defaultPluginFetchPolicy`.
+- **Config / theme / labels**: shortcut types `ShortcutsConfig` / `ControlShortcuts` / `DrawToolShortcuts` / `NavigateShortcuts` / `PedestrianShortcuts`; `defaultConfig`, `mergeConfig`, `resolveLocale` / `resolveRegion`; `defaultTheme`, `mergeTheme`, `themeToVars`, `configToVars`, `tilesFilterCss`, `injectStyles`; `defaultLabels`, `mergeLabels`, `imperialMeasure`, `formatLabel`, `formatCount`, `symbolText`, formatters `makeDistanceFormatter` / `makeDurationFormatter` / `makeLinkLabelFormatter` / `makeReadoutFormatter` / `makeStatFormatter` (+ `statLabel`, `statLevel`, `isCameraField`); quality `detectDeviceCaps`, `detectQuality`, `qualityPreset`; preferences `defaultPreferences`, `preferencesToPartialConfig`, `usePreferences`; network `fetchWithPolicy` / `fetchJsonWithPolicy` (`FetchPolicy`), `HttpError`, `defaultPluginFetchPolicy`.
 - **Drawing / geodesy**: types `DrawTool`, `Drawing`, `DrawnShape`, `NewShape`, `ShapePatch`, `GeoJSONFeatureCollection`, `DrawConstraints`; `DrawSettings`, `DEFAULT_DRAW_PRESETS` (`DrawPresets`), `maxRadiusOf`; eraser `EraseMode` / `EraseResult` / `EraseTarget` (`<DrawLayer onErase>`, `config.erase.targets`, host `erasable` on `PathData`/`ShapeData`); drawing bar `DrawToolbarConfig` / `DrawToolbarAutoHide` (`config.toolbar.minZoom`, `config.toolbar.autoHide.erase` / `.history` — the eraser and its “Clear all” row, and the undo/redo arrows, withdraw when they have nothing to act on, `useDrawing().canErase`; `clear()` shares the eraser's scope, host objects included); geodesic predicates `pointInRing`, `polygonAreaM2`, `circleRing`, `ringInsideRing`, `ringsOverlap`, `ringOfShape`, `predicateSegments` (`PREDICATE_CIRCLE_SEGMENTS`); material constants `DEFAULT_STROKE_OPACITY` / `MEASURE_STROKE_OPACITY`.
 - **Selection**: homogeneous selection of markers / paths / clusters with a per-kind policy (`config.selection`, `SelectionConfig`), `SELECTABLE_KINDS` / `kindAllowed`, types `SelectableKind` / `SelectablePolicy` / `SelectableGeometry` / `PolyGeometry` / `SelectableGroup`; single union silhouette (marching-ants) across all kinds via `SelectableRegistry`; `<DrawLayer onSelectionChange>`.
 - **Symbols**: `MILSYM_CATALOG`, `MILSYM_ENTRIES`, `MILSYM_AFFILIATION_COLORS`, `createMilSymRenderer`, `milSymSidc`, `applyAffiliation`, `SymbolPaletteButton`, `SYMBOL_DRAG_TYPE` (drag payload type of a palette icon).
@@ -154,4 +159,4 @@ generic onto the call site (typing `icon`, `menu`, `tooltip`). `<Map>` mounts th
 
 - [Root README](README.md): pitch, install, highlights, links (bilingual)
 - [Full guide + index](docs/en/README.md): guided tour of every domain, "where to start"
-- [CLAUDE.md](CLAUDE.md): detailed architecture, working principles, conventions (for agents)
+- [CONTRIBUTING](https://github.com/pasquelin/map3D/blob/main/.github/CONTRIBUTING.md): setup, branching, house rules

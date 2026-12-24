@@ -2,15 +2,36 @@ import { defaultTheme } from '../theme/defaultTheme'
 import type { MapTheme } from '../theme/types'
 
 /**
+ * Retire la transparence d'une couleur CSS. Une forme non reconnue (nom, `var()`,
+ * `color-mix()`) ressort telle quelle.
+ */
+export function opaqueColor(color: string): string {
+  const c = color.trim()
+  if (/^#[\da-f]{4}$/i.test(c)) return c.slice(0, 4)
+  if (/^#[\da-f]{8}$/i.test(c)) return c.slice(0, 7)
+  const fn = /^([a-z-]+)\(([^()]*)\)$/i.exec(c)
+  if (!fn) return color
+  const [, name = '', args = ''] = fn
+  if (args.includes('/')) return `${name}(${args.slice(0, args.indexOf('/')).trim()})`
+  const parts = args.split(',')
+  if (parts.length !== 4 || !/^(rgb|hsl)a?$/i.test(name)) return color
+  return `${name.slice(0, 3)}(${parts.slice(0, 3).join(',')})`
+}
+
+/**
  * Convertit un thème en custom properties `--m3d-*` à poser sur l'élément
  * racine. Les règles CSS injectées et les composants React lisent ces variables,
  * ce qui rend l'apparence entièrement pilotée par le thème.
  */
 export function themeToVars(theme: MapTheme): Record<string, string> {
   const c = theme.colors
+  const blur = theme.surfaces?.blur ?? 0
   const vars: Record<string, string> = {
     '--m3d-bg': c.background,
-    '--m3d-panel': c.ui.panel,
+    // Sans flou, une surface translucide laisse passer la carte : elle change de teinte à
+    // chaque image dès que la caméra bouge, et se lit comme un scintillement.
+    '--m3d-panel': blur > 0 ? c.ui.panel : opaqueColor(c.ui.panel),
+    '--m3d-surface-filter': blur > 0 ? `blur(${blur}px)` : 'none',
     '--m3d-text': c.ui.text,
     '--m3d-muted': c.ui.muted,
     '--m3d-accent': c.ui.accent,

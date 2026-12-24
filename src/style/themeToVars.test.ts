@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaultTheme } from '../theme/defaultTheme'
 import type { MapTheme } from '../theme/types'
-import { themeToVars } from './themeToVars'
+import { opaqueColor, themeToVars } from './themeToVars'
 
 // `theme.animations.{pulse,halo,bob,markerEnter,clusterEnter,menuOpen}` étaient typés et
 // documentés, mais seule `--m3d-menu-dur` était émise : la feuille de styles lisait
@@ -55,4 +55,40 @@ describe('themeToVars — animations', () => {
     expect(vars['--m3d-menu-dur']).toBe('200ms')
     expect(vars['--m3d-menu-ease']).toBe('cubic-bezier(.32,1.3,.5,1)')
   })
+})
+
+describe('themeToVars — surfaces', () => {
+  const withBlur = (blur: number): MapTheme => ({ ...defaultTheme, surfaces: { blur } })
+
+  it('rend les barres opaques et sans flou par défaut : leur teinte ne suit pas la carte', () => {
+    const vars = themeToVars(defaultTheme)
+    expect(vars['--m3d-panel']).toBe('rgb(20,26,30)')
+    expect(vars['--m3d-surface-filter']).toBe('none')
+  })
+
+  it('garde un thème écrit avant `surfaces`', () => {
+    const { surfaces: _surfaces, ...older } = defaultTheme
+    expect(themeToVars(older)['--m3d-surface-filter']).toBe('none')
+  })
+
+  it('rend le verre dépoli à qui le demande', () => {
+    const vars = themeToVars(withBlur(20))
+    expect(vars['--m3d-panel']).toBe(defaultTheme.colors.ui.panel)
+    expect(vars['--m3d-surface-filter']).toBe('blur(20px)')
+  })
+})
+
+describe('opaqueColor', () => {
+  it.each([
+    ['rgba(20, 26, 30, 0.9)', 'rgb(20, 26, 30)'],
+    ['rgb(20 26 30 / 90%)', 'rgb(20 26 30)'],
+    ['hsla(200,10%,10%,.5)', 'hsl(200,10%,10%)'],
+    ['oklch(0.2 0.02 240 / 0.9)', 'oklch(0.2 0.02 240)'],
+    ['#141a1ee6', '#141a1e'],
+    ['#123c', '#123'],
+    ['#141a1e', '#141a1e'],
+    ['rgb(1,2,3)', 'rgb(1,2,3)'],
+    ['var(--host-panel)', 'var(--host-panel)'],
+    ['color-mix(in srgb, #fff 50%, #000)', 'color-mix(in srgb, #fff 50%, #000)'],
+  ])('%s → %s', (input, output) => expect(opaqueColor(input)).toBe(output))
 })

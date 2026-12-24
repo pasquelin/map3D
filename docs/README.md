@@ -23,11 +23,12 @@ docs/
 ├── README.md          ← vous êtes ici / you are here
 ├── fr/
 │   ├── README.md      guide + index
+│   ├── GETTING_STARTED.md  TROUBLESHOOTING.md  ← installer, dépanner
 │   ├── MARKERS.md    ZONES.md      CATALOG.md      DRAWING.md   SYMBOLS.md   TEMPLATES.md
 │   ├── RELATIONS.md  LENS.md       SEARCH.md        CAMERA.md   TILES.md     BUILDINGS.md
 │   ├── GRATICULE.md  PLUGINS.md    PREFERENCES.md   DATA.md     HOOKS.md     ENGINE.md
 │   ├── PEDESTRIAN.md ← marche au sol, immersion première personne
-│   └── CONFIG.md   THEME.md  LABELS.md   PROPS.md          ← références
+│   └── CONFIG.md   THEME.md  LABELS.md   PROPS.md   API.md  ← références
 └── en/
     └── (mêmes fichiers / same files)
 ```
@@ -35,6 +36,8 @@ docs/
 | Fichier | Français | English |
 |---|---|---|
 | Guide + index | [fr/README.md](fr/README.md) | [en/README.md](en/README.md) |
+| Démarrage / Getting started | [fr](fr/GETTING_STARTED.md) | [en](en/GETTING_STARTED.md) |
+| Dépannage / Troubleshooting | [fr](fr/TROUBLESHOOTING.md) | [en](en/TROUBLESHOOTING.md) |
 | Markers | [fr](fr/MARKERS.md) | [en](en/MARKERS.md) |
 | Zones & formes / Zones & shapes | [fr](fr/ZONES.md) | [en](en/ZONES.md) |
 | Catalogue / Catalog | [fr](fr/CATALOG.md) | [en](en/CATALOG.md) |
@@ -58,6 +61,7 @@ docs/
 | `MapTheme` | [fr](fr/THEME.md) | [en](en/THEME.md) |
 | `MapLabels` | [fr](fr/LABELS.md) | [en](en/LABELS.md) |
 | Props | [fr](fr/PROPS.md) | [en](en/PROPS.md) |
+| API (générée / generated) | [fr](fr/API.md) | [en](en/API.md) |
 
 ## Ajouter une langue / Adding a language
 

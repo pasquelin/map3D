@@ -480,11 +480,7 @@ export function useCatalog(side: 'left' | 'right' = 'right'): CatalogApi {
     [fit, focus, hide, show, store, toggleGroup],
   )
 
-  const clear = useCallback(() => {
-    store.abortAll()
-    store.clear()
-    engine.invalidate()
-  }, [engine, store])
+  const clear = useCatalogClear()
 
   const toggleSource = useCallback((id: string, on?: boolean) => flipSource(engine, store, id, on), [engine, store])
 
@@ -576,10 +572,17 @@ export function useCatalogHost(): CatalogContent {
 
   // Une source démontée emporte ce qu'elle avait mis sur la carte : garder ses formes
   // laisserait des zones que plus aucun panneau ne sait retirer.
+  //
+  // Disparue = VUE auparavant, puis absente. Juger sur la seule liste du moment purgeait la
+  // sélection restaurée des plugins pas encore inscrits, donc à chaque démarrage.
+  const seenRef = useRef<ReadonlySet<string>>(new Set())
   useEffect(() => {
+    const now = new Set(sourcesById.keys())
+    const gone = new Set([...seenRef.current].filter((id) => !now.has(id)))
+    seenRef.current = now
     // Repeindre SEULEMENT si quelque chose est parti : sous `renderOnDemand`, invalider
     // sans condition rendait une frame à chaque plugin qui s'inscrit sans rien retirer.
-    if (store.purge(new Set(sourcesById.keys()))) engine.invalidate()
+    if (gone.size > 0 && store.purgeDeparted(gone)) engine.invalidate()
   }, [engine, sourcesById, store])
 
   /**
@@ -600,7 +603,7 @@ export function useCatalogHost(): CatalogContent {
     // `pendingRestores()` et NON `selection()` : seules les clés venues du stockage sont
     // à recharger ici. Une clé qu'on vient de cocher a le même profil (sélectionnée,
     // sans géométrie) mais son chargement est déjà en vol, avec le cadrage qui va avec.
-    const jobs: Promise<{ key: CatalogKey; content: CatalogContent | null }>[] = []
+    const jobs: Promise<{ key: CatalogKey; content: CatalogContent | null; aborted: boolean }>[] = []
     for (const key of store.pendingRestores()) {
       if (store.hasGeometry(key)) continue
       const parsed = parseCatalogKey(key)
@@ -626,10 +629,10 @@ export function useCatalogHost(): CatalogContent {
       // restaurée sortait introuvable de la recherche.
       jobs.push(
         loadContent(source, restoreCatalogId(parsed.itemId), store.titleOf(key), ctrl.signal)
-          .then((content) => ({ key, content: ctrl.signal.aborted || !store.isShown(key) ? null : content }))
+          .then((content) => ({ key, content: store.isShown(key) ? content : null, aborted: ctrl.signal.aborted }))
           // Échec silencieux, volontairement : une zone supprimée côté API n'a pas à
           // ouvrir une erreur au démarrage. On la retire, sans pastille.
-          .catch(() => ({ key, content: null }))
+          .catch(() => ({ key, content: null, aborted: ctrl.signal.aborted }))
           .finally(() => store.endLoad(key, ctrl)),
       )
     }
@@ -641,6 +644,8 @@ export function useCatalogHost(): CatalogContent {
       const loaded: (readonly [CatalogKey, CatalogContent])[] = []
       const gone: CatalogKey[] = []
       for (const r of results) {
+        // Coupée par nous, pas refusée par l'API : l'élément reste coché.
+        if (r.aborted) continue
         if (r.content !== null) loaded.push([r.key, r.content])
         else if (store.isShown(r.key) && !store.hasGeometry(r.key)) gone.push(r.key)
       }

@@ -31,6 +31,22 @@ export type TileMapType = 'roadmap' | 'satellite' | 'terrain'
  */
 export type TileProvider = 'external' | 'internal'
 
+/** Mention légale d'une source de tuiles, affichée en bas à droite de la carte. */
+export type TileCredit = { label: string; url: string }
+
+/**
+ * Services publics utilisés tant que l'hôte n'a pas donné son serveur.
+ *
+ * Gratuits et sans clé, mais sans garantie : une application à fort trafic doit avoir le sien
+ * (`providers.internal.origin`). Une `url` vide retire le relais, donc le calque.
+ */
+export type PublicTilesConfig = {
+  /** Fond raster — `{z}`, `{x}`, `{y}` substitués. `maxZoom` : dernier niveau servi. */
+  tiles: { url: string; maxZoom: number; attribution: readonly TileCredit[] }
+  /** Tuiles vectorielles au schéma OpenMapTiles, d'où sortent les bâtiments. */
+  buildings: { url: string; attribution: readonly TileCredit[] }
+}
+
 /**
  * Le serveur de tuiles auto-hébergé, commun au fond 2D et au volume.
  *
@@ -44,11 +60,11 @@ export type InternalServerConfig = {
    * dans tous les gabarits internes : c'est la SEULE valeur à changer entre un poste de
    * dev et la production.
    *
-   * ⚠️ Le défaut désigne le serveur du projet. Un hôte tiers **doit** y mettre le sien —
-   * ou choisir les fournisseurs `'external'`. Vide, les fournisseurs `'internal'` restent
-   * sans effet plutôt que d'émettre des requêtes vers une origine inventée.
+   * Vide (défaut), les services publics de `providers.public` prennent le relais.
    */
   origin: string
+  /** Mentions à afficher pour VOS tuiles (les données OpenStreetMap en exigent une). */
+  attribution: readonly TileCredit[]
   /**
    * Écart d'altitude du sol (m) en deçà duquel le fond raster et les volumes ne sont PAS
    * reconstruits.
@@ -553,6 +569,8 @@ export type TemplatesConfig = {
 export type ProvidersConfig = {
   /** Serveur auto-hébergé, partagé par le fond 2D et le volume. */
   internal: InternalServerConfig
+  /** Relais des fournisseurs `'internal'` quand `internal.origin` est vide. */
+  public: PublicTilesConfig
   tiles: TilesConfig
   tiles3d: Tiles3dConfig
   buildings: BuildingsConfig

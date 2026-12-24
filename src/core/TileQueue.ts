@@ -444,15 +444,31 @@ export class TileQueue<T extends Tile, R> {
     this.tiles.delete(t.id)
   }
 
+  /**
+   * Abandonne le travail inachevé et garde les tuiles montées — le calque cesse d'être
+   * alimenté (changement de mode). Seul `beginFrame` vide `toMount` : sans cet abandon, les
+   * résultats restaient en mémoire et `busy` tenait la boucle de rendu éveillée sans fin.
+   */
+  abandonPending(): void {
+    if (this.pending === 0) return
+    // Sans copie : appelé à chaque frame, et retirer l'entrée courante d'une `Map` est sûr.
+    for (const t of this.tiles.values()) if (t.state === 'queued' || t.state === 'loading') this.drop(t)
+    this.forgetPending()
+  }
+
+  private forgetPending(): void {
+    for (const t of this.queue) t.inQueue = false
+    this.queue.length = 0
+    this.toMount.length = 0
+  }
+
   /** Vide le cache (changement de source, de gabarit, d'altitude). */
   clear(): void {
     for (const t of [...this.tiles.values()]) this.drop(t)
     this.tiles.clear()
-    for (const t of this.queue) t.inQueue = false
-    this.queue.length = 0
     // Résultats chargés mais pas encore montés (images, tuiles construites de plusieurs Mo) :
     // ils appartiennent à l'ancienne source, et `pending`/`busy` les comptaient encore.
-    this.toMount.length = 0
+    this.forgetPending()
     this.bytes = 0
   }
 

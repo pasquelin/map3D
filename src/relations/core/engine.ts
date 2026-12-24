@@ -4,7 +4,7 @@
 
 import type { MatrixEntry, ProviderRoute, RoutingProvider } from '../providers/RoutingProvider'
 import { RouteCache } from './cache'
-import { haversineMeters } from './geo'
+import { haversineMeters, samePoint } from './geo'
 import { selectTargets } from './selection'
 import type { Link, MapPoint, RelationRule, TravelMode } from './types'
 
@@ -165,6 +165,9 @@ export class RelationEngine {
     // jusqu'à l'arrivée des nouveaux temps.
     const previous = this.states.get(source.id)
     const previousLinks = new Map(previous?.links.map((l) => [l.id, l]) ?? [])
+    // Cible écartée par la nouvelle sélection : son itinéraire en vol n'a plus de destinataire.
+    const kept = new Set(targets.map((to) => linkId(source, to)))
+    for (const id of previousLinks.keys()) if (!kept.has(id)) this.abortRoute(id)
     this.states.set(source.id, {
       source,
       rule,
@@ -310,8 +313,7 @@ export class RelationEngine {
         const to = resolve(link.to.id)
         if (!to) {
           // Le lien disparaît : son tracé éventuellement en vol n'a plus de destinataire.
-          this.pendingRoute.get(link.id)?.abort()
-          this.pendingRoute.delete(link.id)
+          this.abortRoute(link.id)
           result.moved = true
           continue
         }
@@ -370,19 +372,9 @@ export class RelationEngine {
     const link = state?.links.find((l) => l.id === id)
     if (!state || !link) return
 
-    if (link.route && !force) {
-      state.tracedLinkId = id
-      this.emit()
-      return
-    }
     const key = `route:${this.cache.key(state.source.id, link.to, state.rule.mode)}`
-    const hit = force ? null : this.cache.get<ProviderRoute>(key)
-    if (hit) {
-      link.route = hit
-      state.tracedLinkId = id
-      this.emit()
-      return
-    }
+    const known = force ? null : (link.route ?? this.cache.get<ProviderRoute>(key))
+    if (known) return this.settleRoute(id, known)
 
     // Indexé par LIEN, et non par source : tracer n'annule donc que le tracé du même
     // lien, jamais la matrice de sa relation ni le tracé d'une relation voisine.
@@ -397,22 +389,50 @@ export class RelationEngine {
       const routes = await this.provider.route(link.to, state.source, state.rule.mode, controller.signal)
       if (!live()) return
       release()
-      if (routes.length === 0) {
-        link.status = 'unavailable'
-        this.emit()
-        return
-      }
-      const route = routes[0]!
-      this.cache.set(key, route)
-      link.route = route
-      state.tracedLinkId = id
-      this.emit()
+      const route = routes[0]
+      if (route) this.cache.set(key, route)
+      return this.settleRequest(id, state, link, route)
     } catch {
       if (!live()) return
       release()
-      link.status = 'unavailable'
-      this.emit()
+      return this.settleRequest(id, state, link, undefined)
     }
+  }
+
+  /**
+   * Réponse à une demande faite pour `asked`/`link`. `open` a pu remplacer l'état pendant
+   * l'attente : le résultat, échec compris, va au lien courant s'il décrit le même trajet
+   * (mode et extrémités). Sinon il ne dit rien de lui, et le trajet est redemandé.
+   */
+  private async settleRequest(
+    id: string,
+    asked: RelationSnapshot,
+    link: Link,
+    route: ProviderRoute | undefined,
+  ): Promise<void> {
+    const now = this.ownerOf(id)
+    const to = now?.links.find((l) => l.id === id)?.to
+    if (!now || !to) return
+    const same = now.rule.mode === asked.rule.mode && samePoint(now.source, asked.source) && samePoint(to, link.to)
+    if (!same) return this.trace(id, true)
+    this.settleRoute(id, route)
+  }
+
+  /** Pose l'issue d'un tracé sur le lien COURANT : l'itinéraire, ou l'aveu d'échec. */
+  private settleRoute(id: string, route: ProviderRoute | undefined): void {
+    const state = this.ownerOf(id)
+    const link = state?.links.find((l) => l.id === id)
+    if (!state || !link) return
+    if (route) {
+      link.route = route
+      state.tracedLinkId = id
+    } else link.status = 'unavailable'
+    this.emit()
+  }
+
+  private abortRoute(linkId: string): void {
+    this.pendingRoute.get(linkId)?.abort()
+    this.pendingRoute.delete(linkId)
   }
 
   /** Referme l'itinéraire affiché — les liens de la relation réapparaissent. */
@@ -453,10 +473,7 @@ export class RelationEngine {
   private abortFor(sourceId: string, state: RelationSnapshot): void {
     this.pendingMatrix.get(sourceId)?.abort()
     this.pendingMatrix.delete(sourceId)
-    for (const link of state.links) {
-      this.pendingRoute.get(link.id)?.abort()
-      this.pendingRoute.delete(link.id)
-    }
+    for (const link of state.links) this.abortRoute(link.id)
   }
 
   private emit(): void {

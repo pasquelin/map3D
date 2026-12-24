@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FetchPolicy } from '../config/types'
-import { fetchWithPolicy, HttpError } from './fetchPolicy'
+import { fetchJsonWithPolicy, fetchWithPolicy, HttpError } from './fetchPolicy'
 
 const policy = (over: Partial<FetchPolicy> = {}): FetchPolicy => ({
   timeoutMs: 50,
@@ -80,5 +80,37 @@ describe('fetchWithPolicy', () => {
     await expect(
       fetchWithPolicy('https://x', {}, policy({ timeoutMs: 20, retries: 0 }), undefined, 'svc'),
     ).rejects.toThrow(/délai dépassé/)
+  })
+})
+
+describe('fetchJsonWithPolicy', () => {
+  /** Réponse dont le corps n'arrive jamais : seul l'abandon la termine, comme sur le réseau. */
+  const stalled = (signal: AbortSignal) =>
+    new Response(new ReadableStream({ start: (c) => signal.addEventListener('abort', () => c.error(signal.reason)) }))
+
+  it('rend le corps décodé', async () => {
+    vi.stubGlobal('fetch', async () => new Response('{"a":1}'))
+    await expect(fetchJsonWithPolicy('https://x', {}, policy())).resolves.toEqual({ a: 1 })
+  })
+
+  it('applique le délai à la LECTURE du corps, pas aux seuls en-têtes', async () => {
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => stalled(init.signal!))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(fetchJsonWithPolicy('https://x', {}, policy({ timeoutMs: 5, retries: 1 }))).rejects.toThrow()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('ne rejoue pas un POST déjà accepté dont le corps se fige', async () => {
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => stalled(init.signal!))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(fetchJsonWithPolicy('https://x', { method: 'POST' }, policy({ timeoutMs: 5 }))).rejects.toThrow()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('ne redemande pas un corps illisible', async () => {
+    const fetchMock = vi.fn(async () => new Response('<html>'))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(fetchJsonWithPolicy('https://x', {}, policy())).rejects.toThrow(SyntaxError)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

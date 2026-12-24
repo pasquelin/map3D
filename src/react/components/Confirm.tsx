@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useMapContext } from '../context'
 
@@ -27,6 +27,7 @@ export function Confirm({ message, confirmLabel, cancelLabel, danger, onConfirm,
   // « plan carte » et passait sous la couche d'édition (`--m3d-z-edit-overlay`).
   const root = overlay.closest('.m3d-root') ?? overlay
   const okRef = useRef<HTMLButtonElement>(null)
+  const messageId = useId()
 
   // Latest-ref : `onConfirm`/`onCancel` sont des flèches recréées à chaque render du
   // parent. Sans ça, l'effet se ré-exécuterait à chaque re-render (le panneau se re-rend
@@ -42,7 +43,8 @@ export function Confirm({ message, confirmLabel, cancelLabel, danger, onConfirm,
       if (e.key === 'Escape') {
         e.preventDefault()
         handlers.current.onCancel()
-      } else if (e.key === 'Enter') {
+      } else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
+        // Sur un bouton, Entrée est déjà son clic natif : confirmer ici ignorait « Annuler ».
         e.preventDefault()
         handlers.current.onConfirm()
       }
@@ -57,8 +59,16 @@ export function Confirm({ message, confirmLabel, cancelLabel, danger, onConfirm,
     // refermerait le flyout, démontant ce dialogue AVANT que son `onClick` ne parte —
     // et l'action (mise à jour, suppression) ne s'exécuterait jamais.
     <div className="m3d-confirm-backdrop" onPointerDown={(e) => e.stopPropagation()} onClick={onCancel}>
-      <div className="m3d-panel m3d-confirm" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <div className="m3d-confirm-msg">{message}</div>
+      <div
+        className="m3d-panel m3d-confirm"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={messageId}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div id={messageId} className="m3d-confirm-msg">
+          {message}
+        </div>
         <div className="m3d-confirm-actions">
           <button type="button" className="m3d-confirm-cancel" onClick={onCancel}>
             {cancelLabel}

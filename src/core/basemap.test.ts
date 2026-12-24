@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type BasemapSupport, canEnterMode, deriveBasemapCapabilities } from './basemap'
+import { type BasemapSupport, canEnterMode, deriveBasemapCapabilities, sameCredits } from './basemap'
 
 /** Fournisseur externe (Google) avec sa clé : plan ET volume servables, trafic possible. */
 const withKey: BasemapSupport = {
@@ -10,6 +10,7 @@ const withKey: BasemapSupport = {
   has3dTileset: true,
   hasRelief: false,
   hasBuildings: false,
+  credits: { plan: [], volume: [] },
 }
 
 /** Fournisseur interne, phase raster seule : un fond plat, pas de volume, pas de trafic. */
@@ -21,6 +22,7 @@ const internalRaster: BasemapSupport = {
   has3dTileset: false,
   hasRelief: false,
   hasBuildings: false,
+  credits: { plan: [], volume: [] },
 }
 
 /**
@@ -201,5 +203,21 @@ describe('canPickBuildings', () => {
   it('est faux sans source de bâtiments', () => {
     const relief: BasemapSupport = { ...internalRaster, hasRelief: true }
     expect(deriveBasemapCapabilities('3d', relief, false).canPickBuildings).toBe(false)
+  })
+})
+
+describe('mentions des tuiles', () => {
+  const plan = [{ label: 'fond', url: 'a' }]
+  const volume = [...plan, { label: 'bâtiments', url: 'b' }]
+  const support: BasemapSupport = { ...internalRaster, credits: { plan, volume } }
+
+  it('suivent ce qui est à l’écran', () => {
+    expect(deriveBasemapCapabilities('plan', support, false).credits).toBe(plan)
+    expect(deriveBasemapCapabilities('3d', support, false).credits).toBe(volume)
+  })
+
+  it('se comparent par contenu, pour ne pas réveiller l’interface', () => {
+    expect(sameCredits(plan, [{ label: 'fond', url: 'a' }])).toBe(true)
+    expect(sameCredits(plan, volume)).toBe(false)
   })
 })

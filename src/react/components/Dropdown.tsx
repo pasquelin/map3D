@@ -56,6 +56,8 @@ type DropdownRegistry = {
   openId: string | null
   /** Ouvre (et referme tout le reste), ou referme si `null`. */
   setOpenId: (id: string | null) => void
+  /** Rend la place si `id` l'occupe encore — au démontage de sa surface. */
+  release: (id: string) => void
 }
 
 const DropdownContext = createContext<DropdownRegistry | null>(null)
@@ -75,7 +77,8 @@ const SubSurfaceContext = createContext<SubSurfaceRegistry | null>(null)
 /** Monté par `<Map>` : le registre couvre TOUTES les barres, pas une seule. */
 export function DropdownProvider({ children }: { children: ReactNode }) {
   const [openId, setOpenId] = useState<string | null>(null)
-  const value = useMemo(() => ({ openId, setOpenId }), [openId])
+  const release = useCallback((id: string) => setOpenId((cur) => (cur === id ? null : cur)), [])
+  const value = useMemo(() => ({ openId, setOpenId, release }), [openId, release])
   const { overlay } = useMapContext()
   // Marque la racine tant qu'une surface est ouverte : le CSS s'en sert pour éteindre
   // le survol des boutons de barre. Sinon survoler un outil pendant qu'un panneau est
@@ -192,6 +195,9 @@ export function Dropdown({
     [registry, id],
   )
   const close = useCallback(() => setOpen(false), [setOpen])
+  // Démonté ouvert, il laisserait la carte croire qu'une surface l'occupe toujours.
+  const release = registry?.release
+  useEffect(() => () => release?.(id), [release, id])
   const rootRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   // Les DEUX zones : le panneau est porté à la racine de la carte, donc il n'est plus

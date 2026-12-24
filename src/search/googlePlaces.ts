@@ -43,7 +43,7 @@ export function createGooglePlacesSearch(
   const pageSize = clamp(Math.round(opts.limit ?? cfg.pageSize), minSize, maxSize)
   const locale = googleLocaleFields(opts, cfg)
   return async (query, signal) => {
-    const res = await googleFetch({
+    const body = (await googleFetch({
       url: cfg.url,
       apiKey: opts.apiKey,
       fields: cfg.fields,
@@ -52,8 +52,7 @@ export function createGooglePlacesSearch(
       signal,
       extraHeaders: cfg.headers,
       label: 'Google Places searchText',
-    })
-    const body = (await res.json()) as { places?: GooglePlace[] }
+    })) as { places?: GooglePlace[] }
     const results: SearchResult[] = []
     for (const p of body.places ?? []) {
       if (!p.location || !p.displayName?.text) continue
