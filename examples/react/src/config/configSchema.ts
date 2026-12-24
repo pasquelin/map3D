@@ -104,18 +104,22 @@ const CONFIG_META: Readonly<Record<string, LeafMeta>> = {
   // apparaître ou disparaître les boutons 2D/3D et trafic de la barre.
   'providers.tiles.provider': {
     kind: 'list',
-    options: { 'Google (externe)': 'external', 'serveur interne': 'internal' },
+    options: { 'public ou serveur privé': 'internal', Google: 'external' },
   },
-  // Choix fermé plutôt que saisie libre : les deux origines réellement utilisées sont la
-  // production et le serveur local, et une URL tapée à la main ne se teste qu'en voyant
-  // la carte rester vide. `localhost` dépanne quand la production est hors d'atteinte.
+  // Choix fermé plutôt que saisie libre : les origines réellement utilisées sont les services
+  // publics (vide), la production du projet et le serveur local, et une URL tapée à la main
+  // ne se teste qu'en voyant la carte rester vide. `localhost` dépanne quand la production est hors d'atteinte.
   'providers.internal.origin': {
     kind: 'list',
     options: {
-      'production — map.gosecure.site': 'https://map.gosecure.site',
-      'local — localhost:8090': 'http://localhost:8090',
+      'OpenStreetMap + OpenFreeMap (public)': '',
+      'serveur privé (style Liberty)': 'https://map.gosecure.site',
+      'local (localhost:8090)': 'http://localhost:8090',
     },
   },
+  'providers.internal.attribution': { kind: 'json' },
+  'providers.public.tiles.attribution': { kind: 'json' },
+  'providers.public.buildings.attribution': { kind: 'json' },
   'providers.tiles.baseZoom': { min: 0, max: 6, step: 1 },
   'providers.tiles.maxZoom': { min: 2, max: 22, step: 1 },
   // Côté de l'anneau demandé à chaque niveau INTERMÉDIAIRE de la cascade de détail.
@@ -392,6 +396,9 @@ function setAt(root: Record<string, unknown>, path: string, value: unknown): voi
   node[last] = value
 }
 
+/** Ce qu'une feuille `json` accepte : un objet (en-têtes) ou une liste (mentions). */
+const isJson = (value: unknown): boolean => isRecord(value) || Array.isArray(value)
+
 /** Égalité structurelle — un tableau ré-encodé n'est jamais la même référence. */
 function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true
@@ -585,7 +592,7 @@ export function encodeLeaf(leaf: Leaf, value: unknown): number | boolean | strin
     case 'csvString':
       return Array.isArray(value) ? value.join(', ') : NONE
     case 'json':
-      return isRecord(value) ? JSON.stringify(value) : NONE
+      return isJson(value) ? JSON.stringify(value) : NONE
     case 'optionalList':
       return typeof value === 'string' ? value : UNSET
     default:
@@ -623,7 +630,7 @@ function decodeLeaf(leaf: Leaf, raw: unknown): unknown {
       if (typeof raw !== 'string' || raw.trim() === '') return undefined
       try {
         const parsed: unknown = JSON.parse(raw)
-        return isRecord(parsed) ? parsed : undefined
+        return isJson(parsed) ? parsed : undefined
       } catch {
         return undefined
       }
@@ -748,7 +755,7 @@ function matchesLeaf(leaf: Leaf, value: unknown): boolean {
     case 'csvString':
       return Array.isArray(value) && value.every((v) => typeof v === 'string')
     case 'json':
-      return isRecord(value)
+      return isJson(value)
     case 'list':
     case 'optionalList':
       // Un choix fermé : une valeur hors liste rendrait un contrôleur vide et une

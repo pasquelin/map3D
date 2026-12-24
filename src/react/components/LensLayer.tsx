@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { AnchorHeightCache } from '../../core/AnchorHeightCache'
-import type { DragMode, PointerInterceptor } from '../../core/MapEngine'
+import type { PointerInterceptor } from '../../core/MapEngine'
 import type { ScreenPoint } from '../../core/Projection'
 import type { MarkerData } from '../../data/types'
 import { WORLD_BOUNDS } from '../../core/bounds'
@@ -11,8 +11,9 @@ import { LensPanel } from './LensPanel'
 import { LensZone } from './LensZone'
 import type { MenuItem } from './ContextMenu'
 import type { MarkerListAction } from './MarkerList'
-import { inTextInput, plainKey } from './shortcuts'
 import { isActiveMap } from '../activeMap'
+import { useSpacePan } from '../hooks/useSpacePan'
+import { useToggleShortcut } from './Dropdown'
 import type { LensRect, LensRenderItem } from './lensTypes'
 
 /** Clé par défaut d'un marker. Hissée : identité stable → `MarkerList` reste mémoïsée. */
@@ -369,60 +370,20 @@ export function LensLayer<T = unknown>(props: LensLayerProps<T>) {
   // `false` (config) et `null` (prop) disent la même chose : pas de raccourci.
   const shortcutCfg = config.interaction.shortcuts.lens.toggle
   const shortcut = props.shortcut === undefined ? (shortcutCfg === false ? null : shortcutCfg) : props.shortcut
-  useEffect(() => {
-    if (!shortcut) return
-    const key = shortcut.toLowerCase()
-    const onKey = (e: KeyboardEvent) => {
-      // Modificateurs / champ de saisie exclus ; deux cartes : seule l'active s'arme.
-      if (plainKey(e) !== key || !isActiveMap(engine)) return
-      e.preventDefault()
-      toggle()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [shortcut, toggle, engine])
+  const toggleRef = useRef(toggle)
+  toggleRef.current = toggle
+  useToggleShortcut(shortcut?.toLowerCase(), toggleRef)
 
-  // Barre espace = pan caméra temporaire (l'intercepteur se suspend) ; Espace+Maj =
-  // rotation. Même geste que les outils de dessin. Relâcher reprend la loupe.
+  // Même geste que les outils de dessin ; la loupe qui s'éteint barre enfoncée rend la caméra.
+  const releaseSpace = useSpacePan(engine, overlay, {
+    canHold: () => activeRef.current,
+    onHold: (held) => {
+      suspendedRef.current = held
+    },
+  })
   useEffect(() => {
-    if (!active) return
-    let held: { prevMode: DragMode } | null = null
-    const release = () => {
-      if (!held) return
-      engine.setDrawingSuspended(false)
-      engine.setDragMode(held.prevMode)
-      suspendedRef.current = false
-      container?.classList.remove('m3d-space-pan')
-      held = null
-    }
-    const onDown = (e: KeyboardEvent) => {
-      if (inTextInput(e) || !isActiveMap(engine)) return
-      if (e.code === 'Space' && !e.repeat) {
-        e.preventDefault()
-        if (held) return
-        held = { prevMode: engine.getDragMode() }
-        engine.setDrawingSuspended(true)
-        suspendedRef.current = true
-        container?.classList.add('m3d-space-pan')
-        if (e.shiftKey) engine.setDragMode('rotate')
-      } else if (e.key === 'Shift' && held) {
-        engine.setDragMode('rotate')
-      }
-    }
-    const onUp = (e: KeyboardEvent) => {
-      if (e.code === 'Space') release()
-      else if (e.key === 'Shift' && held) engine.setDragMode(held.prevMode)
-    }
-    window.addEventListener('keydown', onDown)
-    window.addEventListener('keyup', onUp)
-    window.addEventListener('blur', release)
-    return () => {
-      release()
-      window.removeEventListener('keydown', onDown)
-      window.removeEventListener('keyup', onUp)
-      window.removeEventListener('blur', release)
-    }
-  }, [active, engine, container])
+    if (!active) releaseSpace()
+  }, [active, releaseSpace])
 
   // Liste affichée = inventaire moins les lignes masquées par leur croix. Mémoïsée :
   // déplacer/redimensionner la zone re-rend ce composant à la cadence du pointeur,

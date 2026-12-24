@@ -134,6 +134,14 @@ export function DrawSettingsButton({
     setOpenSub(key)
   }
 
+  /** Panneau fermé : oublier la ligne, sinon il se rouvrait sur un sous-panneau ancré à un nœud détaché. */
+  const onOpenChange = (open: boolean) => {
+    if (open) return
+    cancelClose()
+    setOpenSub(null)
+    setSubRow(null)
+  }
+
   /** Ligne du panneau ouvrant un sous-panneau (outil ou raccourcis). */
   const row = (key: SubKey, icon: string, name: string, extra?: React.ReactNode) => (
     <div
@@ -169,6 +177,7 @@ export function DrawSettingsButton({
       maxHeight={theme.sizing.panelMaxHeight.settings}
       panelClassName="m3d-settings"
       className="m3d-settingswrap"
+      onOpenChange={onOpenChange}
       grouped
     >
       {() => (

@@ -65,7 +65,7 @@ export class PluginRegistry extends PersistedVersionedStore {
     const e = this.entries.get(id)
     if (!e || e.enabled === on) return
     e.enabled = on
-    this.persistLater()
+    this.remember(id, e)
     this.bump()
   }
 
@@ -77,7 +77,7 @@ export class PluginRegistry extends PersistedVersionedStore {
     const e = this.entries.get(id)
     if (!e) return
     e.config = { ...e.config, ...filterKnown(patch, e.plugin.config) }
-    this.persistLater()
+    this.remember(id, e)
     this.bump()
   }
 
@@ -85,7 +85,7 @@ export class PluginRegistry extends PersistedVersionedStore {
     const e = this.entries.get(id)
     if (!e) return
     e.config = defaultsOf(e.plugin.config)
-    this.persistLater()
+    this.remember(id, e)
     this.bump()
   }
 
@@ -101,8 +101,19 @@ export class PluginRegistry extends PersistedVersionedStore {
 
   // Persiste le PARTIEL (écart aux défauts) : survit aux évolutions de schéma.
   protected serialize(): Record<string, PluginState> {
-    const out: Record<string, PluginState> = {}
-    for (const [id, e] of this.entries) out[id] = { enabled: e.enabled, config: partialOf(e.config, e.plugin.config) }
+    // Part du stocké : les réglages d'un plugin absent de cette carte ne doivent pas être effacés.
+    const out: Record<string, PluginState> = { ...this.stored }
+    for (const [id, e] of this.entries) out[id] = PluginRegistry.stateOf(e)
     return out
+  }
+
+  /** Réglage voulu par l'utilisateur : retenu dans la session, plugin retiré compris. */
+  private remember(id: string, e: PluginEntry): void {
+    this.stored[id] = PluginRegistry.stateOf(e)
+    this.persistLater()
+  }
+
+  private static stateOf(e: PluginEntry): PluginState {
+    return { enabled: e.enabled, config: partialOf(e.config, e.plugin.config) }
   }
 }

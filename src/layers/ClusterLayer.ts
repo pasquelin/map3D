@@ -100,6 +100,8 @@ export class ClusterEngine {
   private index: Supercluster<LeafProps> | null = null
   /** Feuilles par cluster, mémoïsées — l'index est immuable entre deux `load()`. */
   private readonly leafCache = new Map<number, (string | number)[]>()
+  /** Comptes par type, mémoïsés pour la même raison : relus à chaque passe de regroupement. */
+  private readonly countCache = new Map<number, Record<string, number>>()
 
   constructor(private options: ClusterOptions) {}
 
@@ -131,16 +133,20 @@ export class ClusterEngine {
     index.load(features)
     this.index = index
     this.leafCache.clear()
+    this.countCache.clear()
   }
 
   /** Compte FIABLE par type des feuilles d'un cluster (via `getLeaves`). */
   private leafCounts(clusterId: number): Record<string, number> {
     if (!this.index) return {}
+    const known = this.countCache.get(clusterId)
+    if (known) return known
     const counts: Record<string, number> = {}
     for (const leaf of this.index.getLeaves(clusterId, Infinity)) {
       const t = (leaf.properties as LeafProps).mType
       counts[t] = (counts[t] ?? 0) + 1
     }
+    this.countCache.set(clusterId, counts)
     return counts
   }
 

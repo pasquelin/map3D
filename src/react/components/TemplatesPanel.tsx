@@ -73,6 +73,9 @@ export function TemplatesPanel({ position = 'right', tipId, shortcut, grouped, .
   )
 }
 
+/** L'échec est affiché par `view.failed` : ici, il ne reste qu'à ne pas le laisser non géré. */
+const shown = () => {}
+
 function TemplatesBody({ view }: { view: TemplatesView }) {
   const labels = useLabels()
   const t = labels.templates
@@ -106,8 +109,10 @@ function TemplatesBody({ view }: { view: TemplatesView }) {
   const canSave = name.trim().length > 0 && (cats.size > 0 || withView) && !view.busy
   const onSave = () => {
     if (!canSave) return
-    void view.saveCurrent(name.trim(), [...cats], { view: withView })
-    setName('')
+    // Le nom n'est vidé qu'une fois le modèle enregistré : un échec réseau le perdait.
+    view
+      .saveCurrent(name.trim(), [...cats], { view: withView })
+      .then(() => setName((cur) => (cur === name ? '' : cur)), shown)
   }
 
   // Clic sur la ligne = appliquer le template selon le mode choisi (ajouter/remplacer/retirer).
@@ -115,6 +120,11 @@ function TemplatesBody({ view }: { view: TemplatesView }) {
 
   return (
     <>
+      {view.failed && (
+        <div className="m3d-caterror" role="alert">
+          {t.error}
+        </div>
+      )}
       {/* ── Formulaire de sauvegarde ── */}
       <div className="m3d-tplsave">
         <input
@@ -174,7 +184,7 @@ function TemplatesBody({ view }: { view: TemplatesView }) {
           const renameLabel = formatLabel(t.rename, { name: tpl.name })
           const commitRename = () => {
             if (editing && editing.value.trim() && editing.value.trim() !== tpl.name)
-              void view.rename(tpl.id, editing.value.trim())
+              view.rename(tpl.id, editing.value.trim()).catch(shown)
             setEditing(null)
           }
           const nameEl = isEditing ? (
@@ -298,7 +308,7 @@ function TemplatesBody({ view }: { view: TemplatesView }) {
             hidden
             onChange={(e) => {
               const file = e.target.files?.[0]
-              if (file) void view.importFile(file)
+              if (file) view.importFile(file).catch(shown)
               e.target.value = ''
             }}
           />
@@ -312,11 +322,11 @@ function TemplatesBody({ view }: { view: TemplatesView }) {
           cancelLabel={t.cancel}
           danger={pending.kind === 'delete'}
           onConfirm={() => {
-            if (pending.kind === 'delete') void view.remove(pending.id)
+            if (pending.kind === 'delete') view.remove(pending.id).catch(shown)
             // La case « Vue » du formulaire vaut aussi ici : mettre à jour, c'est
             // réenregistrer l'état courant tel qu'il est coché. Décochée, la vue déjà
             // enregistrée est CONSERVÉE — on met à jour ce qui est demandé, on n'efface pas.
-            else void view.updateFromDrawing(pending.id, { view: withView })
+            else view.updateFromDrawing(pending.id, { view: withView }).catch(shown)
             setPending(null)
           }}
           onCancel={() => setPending(null)}

@@ -690,3 +690,28 @@ describe('ce qu’une source a d’affiché — le compte du menu des types', ()
     expect(s.shownCountOf('zg')).toBe(0)
   })
 })
+
+describe('source partie ou pas encore arrivée', () => {
+  it('garde la sélection d’une source jamais vue, et retire celle de la source partie', () => {
+    const s = fresh()
+    s.markSelected('zones:1')
+    s.markSelected('tardive:9')
+    expect(s.purgeDeparted(new Set(['zones']))).toBe(true)
+    expect(s.selection()).toEqual(['tardive:9'])
+  })
+
+  it('remet à restaurer une clé dont le chargement a été coupé par le démontage', () => {
+    fresh().markSelected('zones:1')
+    const s = fresh()
+    // Rien n'est encore sur la carte.
+    expect(s.activeCount()).toBe(0)
+    s.claimRestore('zones:1')
+    expect(s.pendingRestores()).toEqual([])
+    s.abortAll()
+    expect(s.pendingRestores()).toEqual(['zones:1'])
+    s.claimRestore('zones:1')
+    s.remove('zones:1')
+    s.abortAll()
+    expect(s.pendingRestores()).toEqual([])
+  })
+})

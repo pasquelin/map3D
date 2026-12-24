@@ -17,7 +17,7 @@ import { formatLabel } from '../labels/mergeLabels'
 import type { MapLabels } from '../labels/types'
 import type { RelationSnapshot } from './core/engine'
 import { shownCount } from './core/engine'
-import { bearingDeg, destinationPoint, fanLegs, greatCirclePoints, haversineMeters } from './core/geo'
+import { samePoint, bearingDeg, destinationPoint, fanLegs, greatCirclePoints, haversineMeters } from './core/geo'
 import type { Link } from './core/types'
 import type { LatLng } from '../shared'
 
@@ -90,8 +90,6 @@ function opacityForRank(rank: number | null, total: number, min: number): number
   const t = (rank - 1) / (total - 1)
   return OPACITY_TOP + (min - OPACITY_TOP) * Math.min(1, Math.max(0, t))
 }
-
-const samePoint = (a: LatLng, b: LatLng): boolean => a.lat === b.lat && a.lng === b.lng
 
 type Entry = { a: LatLng; b: LatLng; points: LatLng[] }
 

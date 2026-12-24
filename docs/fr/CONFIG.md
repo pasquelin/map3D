@@ -27,7 +27,13 @@ partiel est une erreur de compilation.
 
 | Clé | Description | Défaut |
 |---|---|---|
-| `providers.internal.origin` | Origine du serveur auto-hébergé (schéma + hôte + port, sans `/` final), substituée à `{origin}` dans TOUS les gabarits internes — fond 2D **et** volume, qui sortent du même serveur. ⚠️ Le défaut est la production DU PROJET, pas un service public : un hôte tiers **doit** y mettre la sienne, ou choisir les fournisseurs `'external'`. Vide, les fournisseurs `'internal'` restent sans effet. | `'https://map.gosecure.site'` |
+| `providers.internal.origin` | Origine de votre serveur auto-hébergé (schéma + hôte + port, sans `/` final), substituée à `{origin}` dans TOUS les gabarits internes — fond 2D **et** volume, qui sortent du même serveur. Vide, les services publics de `providers.public` prennent le relais. | `''` |
+| `providers.internal.attribution` | Mentions affichées pour VOS tuiles, sous la forme `{ label, url }`. Les données OpenStreetMap en exigent une. | `[]` |
+| `providers.public.tiles.url` | Fond raster public, utilisé tant qu'aucun serveur n'est donné. Vide = pas de fond public. | `'https://tile.openstreetmap.org/{z}/{x}/{y}.png'` |
+| `providers.public.tiles.maxZoom` | Dernier niveau servi ; plafonne `providers.tiles.maxZoom`. | `19` |
+| `providers.public.tiles.attribution` | Mentions exigées, toujours affichées. | © OpenStreetMap contributors |
+| `providers.public.buildings.url` | Tuiles vectorielles publiques (schéma OpenMapTiles) d'où sortent les bâtiments. Vide = pas de bâtiments publics. | `'https://tiles.openfreemap.org/planet/latest/{z}/{x}/{y}.pbf'` |
+| `providers.public.buildings.attribution` | Mentions exigées, toujours affichées en 3D. | OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors |
 | `providers.internal.elevationEpsilon` | Écart d'altitude du sol (m) en deçà duquel le fond raster et les volumes ne sont PAS reconstruits. L'altitude est intégrée à la géométrie des deux calques : la suivre au centimètre rejouerait tout le cache à chaque frame. Réglage commun, les deux devant partager la même référence. ⚠️ Était un littéral recopié dans les deux calques. | `1` |
 | `providers.tiles.provider` | Fournisseur des tuiles du fond de carte : `'external'` (Google Map Tiles, session + clé, trafic disponible) ou `'internal'` (serveur auto-hébergé, simples URLs XYZ, sans clé ni quota ; trafic seulement par emprunt, cf. `trafficViaExternal`). Cf. [TILES.md](TILES.md). | `'internal'` |
 | `providers.tiles.internalTileUrl` | Gabarit d'URL d'une tuile raster interne — `{origin}`, `{style}`, `{z}`, `{x}`, `{y}` et `{r}` sont substitués. Aucune query n'est ajoutée : le serveur interne ne signe rien. | `'{origin}/styles/{style}/{z}/{x}/{y}{r}.png'` |
@@ -599,6 +605,6 @@ et partage son périmètre : elle paraît et disparaît avec elle, sans clé pro
 
 | Clé | Description | Défaut |
 |---|---|---|
-| `toolbar.minZoom` | Zoom sous lequel la barre se replie — au-dessous, tracer n'a plus de sens (vue globe). | `5` |
+| `toolbar.minZoom` | Zoom sous lequel la barre se replie — au-dessous, tracer n'a plus de sens (vue globe). Elle s'ouvre au seuil exact et se replie `performance.markerZoomBand` plus bas. | `5` |
 | `toolbar.autoHide.erase` | Retirer la gomme — et sa rangée « Tout effacer » — tant qu'aucune cible autorisée n'est à l'écran. | `true` |
 | `toolbar.autoHide.history` | Retirer « Annuler » et « Rétablir » tant qu'il n'y a rien à défaire ni à refaire, au lieu de les griser. Chacun se retire pour son propre compte ; le raccourci clavier, lui, ne dépend pas de la barre. | `true` |

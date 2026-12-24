@@ -419,3 +419,24 @@ describe('TileQueue — erreur périssable, priorité et montage protégé', () 
     expect(tileId(14, 8300, 5640)).not.toBe(tileId(14, 8300, 5641))
   })
 })
+
+describe('TileQueue — abandonPending', () => {
+  it('libère le travail inachevé d’un calque qui n’est plus alimenté, et garde les tuiles montées', async () => {
+    const { queue, mounted, ensure } = makeQueue()
+    queue.beginFrame()
+    ensure(14, 1, 1)
+    queue.pump()
+    await settle()
+    queue.beginFrame()
+    expect(mounted).toHaveLength(1)
+
+    ensure(14, 2, 2)
+    queue.pump()
+    await settle()
+    // Résultat arrivé mais jamais monté : sans abandon, `busy` tenait la boucle éveillée.
+    expect(queue.busy).toBe(true)
+    queue.abandonPending()
+    expect(queue.busy).toBe(false)
+    expect(mounted[0]!.payload).not.toBeNull()
+  })
+})

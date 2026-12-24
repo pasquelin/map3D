@@ -6,7 +6,7 @@
 
 import { resolveLocale, resolveRegion } from '../config/mergeConfig'
 import type { AutoLocale, FetchPolicy } from '../config/types'
-import { fetchWithPolicy } from '../core/fetchPolicy'
+import { fetchJsonWithPolicy } from '../core/fetchPolicy'
 
 export type GoogleFetchOptions = {
   url: string
@@ -22,9 +22,9 @@ export type GoogleFetchOptions = {
   label: string
 }
 
-/** POST JSON + FieldMask vers une API Google (Places ou Routes), sous la politique réseau commune (timeout, réessais). */
-export async function googleFetch(opts: GoogleFetchOptions): Promise<Response> {
-  return fetchWithPolicy(
+/** POST JSON + FieldMask vers une API Google (Places ou Routes), sous la politique réseau commune ; rend le corps JSON. */
+export async function googleFetch(opts: GoogleFetchOptions): Promise<unknown> {
+  return fetchJsonWithPolicy(
     opts.url,
     {
       method: 'POST',

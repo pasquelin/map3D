@@ -1,15 +1,35 @@
-import type { ProvidersConfig } from '../types'
+import type { ProvidersConfig, TileCredit } from '../types'
+
+const OSM: TileCredit = { label: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' }
 
 export const providersDefaults: ProvidersConfig = {
   // Serveur auto-hébergé, partagé par le fond 2D ET le volume (raster, bâtiments).
-  // Sa production. À remplacer par la vôtre : cette origine est celle du projet, pas
-  // un service public.
+  // Vide : `public` prend le relais.
   internal: {
-    origin: 'https://map.gosecure.site',
+    origin: '',
+    attribution: [],
     // ⚠️ Était le littéral `1` recopié dans les deux calques. Un mètre : sous la
     // précision du suivi d'altitude, et assez grand pour qu'une reconstruction de cache
     // reste un événement rare (une par bascule de mode, en pratique).
     elevationEpsilon: 1,
+  },
+
+  // ⚠️ Le défaut était le serveur du projet, qui n'accepte que ses propres sites : la carte
+  // d'un hôte tiers s'affichait sur `localhost`, puis restait vide une fois en ligne.
+  public: {
+    tiles: {
+      url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      maxZoom: 19,
+      attribution: [OSM],
+    },
+    buildings: {
+      url: 'https://tiles.openfreemap.org/planet/latest/{z}/{x}/{y}.pbf',
+      attribution: [
+        { label: 'OpenFreeMap', url: 'https://openfreemap.org' },
+        { label: '© OpenMapTiles', url: 'https://openmaptiles.org' },
+        OSM,
+      ],
+    },
   },
 
   tiles: {

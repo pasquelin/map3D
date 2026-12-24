@@ -248,7 +248,7 @@ clear }`. Details in [RELATIONS.md § 9](RELATIONS.md#9-relationapi).
 ### `useTemplates(options?): TemplatesView` — under `<MapProvider>`
 
 `{ templates, categories, defaultCategories, defaultApply, allowExport, saveView,
-defaultSaveView, busy, saveCurrent, updateFromDrawing, apply, rename, remove, refresh, exportFile, importFile }`.
+defaultSaveView, busy, failed, saveCurrent, updateFromDrawing, apply, rename, remove, refresh, exportFile, importFile }`.
 Reactive view + actions of the drawing-template manager (localStorage only or an API
 provider). Details in [TEMPLATES.md § 8](TEMPLATES.md#8-usetemplates-hook).
 

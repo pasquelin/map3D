@@ -102,6 +102,8 @@ export function useDraggable<T = unknown>(
         cleanup.current?.()
         cleanup.current = null
       }
+      // Second doigt : sans purge, l'écouteur et le minuteur du premier restaient orphelins.
+      disarm()
 
       const onMove = (ev: PointerEvent) => {
         x = ev.clientX

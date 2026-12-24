@@ -99,6 +99,7 @@ export class SelectionOverlay {
     marquee: { pts: ScreenPt[]; kind: SelectMode } | null,
     handles: readonly HandleSpec[] = [],
   ): void {
+    if (shapes.length === 0) this.releasePool()
     // Pool de silhouettes : réutilisées d'une frame à l'autre, jamais recréées par frame.
     // Marching ants noir/blanc (2 paths superposés : blanc plein + tirets noirs animés) —
     // lisible sur N'IMPORTE QUEL fond, contrairement à une couleur fixe. Markers, clusters
@@ -170,6 +171,18 @@ export class SelectionOverlay {
       this.marqueePath.style.display = 'none'
     }
     this.syncHandles(handles)
+  }
+
+  /**
+   * Rend les nœuds du pool quand plus rien n'est sélectionné. Une sélection dense en crée un
+   * par paire de silhouettes recouvrantes : masqués, ils restaient en mémoire jusqu'au démontage.
+   */
+  private releasePool(): void {
+    if (this.antPool.length === 0) return
+    this.antsG.replaceChildren()
+    this.defs.replaceChildren()
+    this.antPool.length = 0
+    this.boxScratch.length = 0
   }
 
   /** Crée une entrée de pool (deux traits ants + son masque d'union vide). */

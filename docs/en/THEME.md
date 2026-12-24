@@ -47,7 +47,7 @@ Generated from `src/theme/defaultTheme.ts` and `src/theme/types.ts`.
 | `colors.cluster.stroke` | Light outline of the donut segments (thickness `clusters.strokeWidth`). | `'#ffffff'` |
 | `colors.draw.palette` | Palette offered by the drawing colour picker. | `["#F0503A", "#EE8F0A", "#079A7D", "#2E7CF6", "#6344F0", "#101828"]` |
 | `colors.draw.default` | Colour of a newly drawn shape. | `'#2E7CF6'` |
-| `colors.ui.panel` | Panel and bar background (translucent). | `'rgba(20,26,30,0.9)'` |
+| `colors.ui.panel` | Panel and bar background. Its transparency only applies with `surfaces.blur`; otherwise it is rendered opaque. | `'rgba(20,26,30,0.9)'` |
 | `colors.ui.text` | Primary text. | `'#f8fafc'` |
 | `colors.ui.muted` | Secondary text, discreet labels. | `'#94a3b8'` |
 | `colors.ui.accent` | Accent colour: active state, focus, selection. | `'#2E7CF6'` |
@@ -75,6 +75,12 @@ Generated from `src/theme/defaultTheme.ts` and `src/theme/types.ts`.
 | `colors.readable.threshold` | Perceived luminance above which the background counts as light. | `0.6` |
 | `colors.pinShade.color` | Darkening of the bottom of a dock chip with an explicit colour (`color-mix`). | `'#000000'` |
 | `colors.pinShade.percent` | Share (%) of `pinShade.color` in the mix. | `45` |
+
+## `surfaces` — Material of bars and panels
+
+| Key | Description | Default |
+| --------------- | ----------- | ------- |
+| `surfaces.blur` | **Optional.** Frosted glass: blur radius (px) of the map seen through the surface. At `0` the surface is opaque and its tint never moves. Above, it follows the map: bars flicker while the map moves, and the browser recomputes the blur on every frame. | `0` |
 
 ## `shadows` — Shadows
 

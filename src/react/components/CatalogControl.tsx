@@ -1,4 +1,4 @@
-import { mdiMagnify, mdiMapSearchOutline } from '@mdi/js'
+import { mdiMapSearchOutline } from '@mdi/js'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   isBrowseSource,
@@ -14,6 +14,7 @@ import { useCatalogSources } from '../hooks/useCatalogSources'
 import { CatalogList } from './CatalogList'
 import { Dropdown, DropdownSurface, useToggleShortcut } from './Dropdown'
 import { useTip } from './tooltip'
+import { PanelSearch } from './PanelSearch'
 import { UiIcon } from './UiIcon'
 
 export type CatalogControlProps = {
@@ -201,15 +202,7 @@ function CatalogPanel({
           maxHeight={theme.sizing.panelMaxHeight.catalog}
           panelClassName="m3d-catsub"
         >
-          <div className="m3d-tagsearch">
-            <UiIcon path={mdiMagnify} />
-            <input
-              autoFocus
-              value={query}
-              placeholder={labels.catalog.searchPlaceholder}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
+          <PanelSearch value={query} placeholder={labels.catalog.searchPlaceholder} onChange={setQuery} />
           <CatalogList source={opened} query={query} tipId={tipId} side={position} />
         </DropdownSurface>
       )}

@@ -15,7 +15,7 @@
 [![ESM + CJS](https://img.shields.io/badge/build-ESM%20%2B%20CJS%20%2B%20types-cb3837?logo=npm&logoColor=white)](#build)
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-1e6fbf)](LICENSE)
 
-**[Live demo ↗](https://pasquelin.github.io/map3D/)** · **[Documentation 🇫🇷](docs/fr/README.md)** · **[Documentation 🇬🇧](docs/en/README.md)** · **[Plugins ↗](https://github.com/pasquelin/plugingsMap3D)**
+**[Live demo ↗](https://pasquelin.github.io/map3D/examples/react/)** · **[Get started](docs/en/GETTING_STARTED.md)** · **[Documentation 🇫🇷](docs/fr/README.md)** · **[Documentation 🇬🇧](docs/en/README.md)** · **[Plugins ↗](https://github.com/pasquelin/plugingsMap3D)**
 
 <br/>
 
@@ -27,15 +27,31 @@
 
 ## Why map3d
 
-An **imperative Three.js engine driven declaratively by React**. `MapEngine` owns the truth (camera, tiles, layers); React mounts it and stays out of the frame loop — so you get 60 fps on modest laptops without fighting re-renders.
+Most map libraries give you tiles and leave you the interface to build. **map3d gives you the finished map application**: globe, clusters, drawing editor, search, layers and shortcuts, in one React component you can theme and translate.
 
-- 🌐 **Photorealistic 3D → flat 2D**, one library. Google Photorealistic 3D Tiles — directly, or via Cesium ion through an opt-in entry the core never imports — with an ellipsoid-globe fallback when no source is set.
-- 🧩 **Bring your own tiles.** The 2D basemap runs from Google *or* your self-hosted XYZ server — no key, no quota — switched by configuration alone.
-- 📍 **DOM/CSS markers & clusters** with native `:hover`, accessibility and animations; pooled nodes, `translate3d` in a single write pass. Stable identity → a moving agent *glides* instead of being recreated.
-- ✏️ **Full drawing editor**, Figma-style: marquee/lasso select, resize & rotate handles, per-tool styles, undo/redo, GeoJSON in/out.
-- 🛰️ **Live, viewport-driven data**: bbox refetch on move + real-time updates.
-- 🧭 **Coordinate graticule, tag relations, unified search, lens, pedestrian mode, MIL-STD-2525D symbology.**
-- 🎨 **Typed light/dark theme** (`prefers-reduced-motion` honoured) and **100 % translatable** — no hard-coded string or value anywhere.
+```bash
+npm i @pasquelin/map3d three react react-dom
+```
+
+**A good fit for** operations dashboards, fleet and field-team tracking, incident and security maps, urban planning, tactical maps, and any React app that needs a map people *work* on.
+
+**Look elsewhere if** you need React 18 or another framework, a map without WebGL, or a commercial product without a [licence agreement](#license).
+
+## Features
+
+| | |
+|---|---|
+| 🌐 **Globe to street** | Photorealistic 3D cities (Google 3D Tiles, directly or through Cesium ion), 2D map, extruded 3D buildings, realistic sky |
+| 🧩 **Your tiles or Google's** | Works out of the box on OpenStreetMap; switch to your XYZ server or Google Maps by configuration |
+| 📍 **Markers and clusters** | Real DOM nodes: CSS, `:hover`, accessibility. A moving agent glides to its new position |
+| ✏️ **Drawing editor** | Shapes, marquee and lasso selection, resize and rotate, measure, undo/redo, GeoJSON in and out, saved templates |
+| 🛰️ **Live data** | Reload by visible area, with cancellation built in, plus real-time updates |
+| 🔎 **Search and catalogue** | One search box for your data and for places; browsable remote catalogues |
+| 🧭 **Analysis tools** | Lens, tag filters, road distances and travel times, coordinate grid |
+| 🚶 **Pedestrian mode** | Walk at street level, with gravity and collisions |
+| 🎖️ **Military symbols** | MIL-STD-2525D palette, downloaded only when used |
+| 🎨 **Your brand, your language** | Typed light/dark theme; every text and unit can be replaced (French by default) |
+| 🔌 **Extensible** | Plugins, custom layers, and an engine that also runs without React |
 
 ## Gallery
 
@@ -54,56 +70,69 @@ An **imperative Three.js engine driven declaratively by React**. `MapEngine` own
   </tr>
 </table>
 
-## Install
-
-```bash
-npm i @pasquelin/map3d three react react-dom
-```
-
-`three` and `react`/`react-dom` **19** are **peer dependencies**. The MIL-STD symbology SDK (`@armyc2.c5isr.renderer/mil-sym-ts-web`, ~9 MB) is **external to the package**: a declared dependency installed alongside it, never inside the library's `dist/`, loaded on demand through `import()` the first time a symbol is drawn — it never enters your initial bundle.
-
 ## Quick start
-
-A full map with clustered markers in a dozen lines:
 
 ```tsx
 import { Map, markersLayer, type MarkerData } from '@pasquelin/map3d'
 
-type Alert = { title: string }
+type Place = { note: string }
 
-const alerts: MarkerData<Alert>[] = [
-  { id: 1, type: 'critical', position: { lat: 48.8566, lng: 2.3522 }, title: 'Intrusion', data: { title: 'Intrusion' } },
-  { id: 2, type: 'info', position: { lat: 48.8606, lng: 2.3376 }, title: 'Patrol', data: { title: 'Patrol' } },
+const places: MarkerData<Place>[] = [
+  { id: 1, type: 'monument', position: { lat: 48.8584, lng: 2.2945 }, title: 'Eiffel Tower', data: { note: 'Built in 1889' } },
+  { id: 2, type: 'museum', position: { lat: 48.8606, lng: 2.3376 }, title: 'Louvre', data: { note: 'Closed on Tuesday' } },
 ]
 
-export function App() {
+export default function CityMap() {
   return (
     <div style={{ height: '100vh' }}>
       <Map
-        center={{ lat: 48.8566, lng: 2.3522 }}
+        center={{ lat: 48.8584, lng: 2.3159 }}
         zoom={13}
-        layers={[markersLayer<Alert>({ points: alerts, cluster: { enabled: true } })]}
+        layers={[markersLayer<Place>({ points: places, cluster: { enabled: true } })]}
       />
     </div>
   )
 }
 ```
 
-That's it — the toolbar, navigation controls, clustering, search and coordinate grid are all mounted **inside** `<Map>` and driven by config; you only add your data.
+That is a complete map: toolbar, navigation, clustering and shortcuts are mounted inside `<Map>`. You only bring your data.
 
-**Photorealistic 3D tiles** are optional. Pass `googleMapsApiKey` for Google directly, or plug Cesium ion in from its own entry — the core imports nothing from Cesium, so an app that skips this import bundles none of it:
+- **Next.js**: start the file with `'use client'`. Vite and Electron need no configuration.
+- **No key, no server needed.** By default the map uses OpenStreetMap and OpenFreeMap, with their credits displayed. They come with no guarantee: for heavy traffic, [plug in your own tiles or Google's](docs/en/GETTING_STARTED.md#4-choose-your-basemap).
+
+**Add photorealistic 3D** with a Cesium ion token (or pass `googleMapsApiKey` instead of `tileset3d`):
 
 ```tsx
 import { cesiumIon } from '@pasquelin/map3d/cesium-ion'
 
-<Map tileset3d={cesiumIon({ token: import.meta.env.VITE_CESIUM_ION_TOKEN })} center={{ lat: 48.8566, lng: 2.3522 }} zoom={13} />
+<Map
+  center={{ lat: 48.8584, lng: 2.3159 }}
+  zoom={16}
+  mapMode="3d"
+  tileset3d={cesiumIon({ token: import.meta.env.VITE_CESIUM_ION_TOKEN })}
+  config={{ providers: { tiles3d: { provider: 'external' } } }}
+/>
 ```
+
+**[Full getting-started guide →](docs/en/GETTING_STARTED.md)** · **[Troubleshooting →](docs/en/TROUBLESHOOTING.md)**
+
+## Built for production
+
+- **React stays out of the frame loop.** An imperative Three.js engine owns the camera, tiles and layers. The map draws only when something changes.
+- **Memory measured, not assumed.** In Electron, we ran 20-cycle series after warm-up: mounting and unmounting, changing the 3D source, switching modes, heavy use. Engines, WebGL contexts, textures and buffers did not grow.
+- **Strict TypeScript.** `any` is banned from the source, and [every export](docs/en/API.md) has its declaration in the docs.
+- **Checked on every pull request.** Types, lint, formatting, licences and more than 1,000 unit tests.
+- **Traceable releases.** Published from GitHub Actions with npm provenance, with a detailed [changelog](CHANGELOG.md).
+- **Ready for AI assistants.** [`llms.txt`](llms.txt) and `llms-full.txt` ship in the package.
 
 ## Documentation
 
 | | 🇫🇷 Français | 🇬🇧 English |
 |---|---|---|
 | **Guide + index** | [docs/fr/](docs/fr/README.md) | [docs/en/](docs/en/README.md) |
+| **Getting started** | [GETTING_STARTED.md](docs/fr/GETTING_STARTED.md) | [GETTING_STARTED.md](docs/en/GETTING_STARTED.md) |
+| **Troubleshooting** | [TROUBLESHOOTING.md](docs/fr/TROUBLESHOOTING.md) | [TROUBLESHOOTING.md](docs/en/TROUBLESHOOTING.md) |
+| **API reference** | [API.md](docs/fr/API.md) | [API.md](docs/en/API.md) |
 | Markers | [MARKERS.md](docs/fr/MARKERS.md) | [MARKERS.md](docs/en/MARKERS.md) |
 | Zones & shapes | [ZONES.md](docs/fr/ZONES.md) | [ZONES.md](docs/en/ZONES.md) |
 | Drawing | [DRAWING.md](docs/fr/DRAWING.md) | [DRAWING.md](docs/en/DRAWING.md) |

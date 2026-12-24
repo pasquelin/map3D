@@ -28,6 +28,8 @@ ci-dessous le reprennent **en profondeur**, un par domaine.
 
 | Guide | Contenu |
 |---|---|
+| [GETTING_STARTED.md](GETTING_STARTED.md) | **commencer ici** : installation, première carte, Next.js, Electron, fond de carte, mise en ligne |
+| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | symptôme → cause → solution |
 | [MARKERS.md](MARKERS.md) | points, `MarkerData`, clustering, sélection, suivi, décor à seuil, repositionnement, dock, performance |
 | [ZONES.md](ZONES.md) | zones et formes drapées, extrusion volumétrique, prédicats géodésiques, cadrage, tracés |
 | [CATALOG.md](CATALOG.md) | catalogue d'entités distantes : sources paginées, agrégats à enfants, cases à trois états, persistance |
@@ -57,6 +59,7 @@ ne peut diverger de ce que la lib applique :
 | [THEME.md](THEME.md) | `MapTheme` — ce qui se **voit** : couleurs, tailles, rythme |
 | [LABELS.md](LABELS.md) | `MapLabels` — tous les **textes** et les règles de formatage |
 | [PROPS.md](PROPS.md) | props des composants React |
+| [API.md](API.md) | tous les exports, avec leur déclaration TypeScript exacte (générée) |
 
 ### Par où commencer
 
@@ -150,7 +153,13 @@ en direct), ou Cesium ion, par son **entrée à part** :
 ```tsx
 import { cesiumIon } from '@pasquelin/map3d/cesium-ion'
 
-<Map tileset3d={cesiumIon({ token: import.meta.env.VITE_CESIUM_ION_TOKEN })} center={{ lat: 48.8566, lng: 2.3522 }} zoom={13} />
+<Map
+  tileset3d={cesiumIon({ token: import.meta.env.VITE_CESIUM_ION_TOKEN })}
+  config={{ providers: { tiles3d: { provider: 'external' } } }}
+  mapMode="3d"
+  center={{ lat: 48.8566, lng: 2.3522 }}
+  zoom={16}
+/>
 ```
 
 Le cœur n'importe rien de Cesium : une application qui n'importe pas cette entrée n'en embarque

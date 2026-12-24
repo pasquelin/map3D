@@ -23,6 +23,7 @@ import { altitudeForZoom, type MapMode } from '../../core/MapEngine'
 import { boundsContains } from '../../core/MarkerQuery'
 import type { LatLng } from '../../shared'
 import { useConfig, useLabels, useMapContext } from '../context'
+import { useBasemap } from '../hooks/useBasemap'
 import { useGraticule } from '../hooks/useGraticule'
 import { usePedestrian } from '../hooks/usePedestrian'
 import { useFitColumns } from './panelFit'
@@ -194,10 +195,7 @@ export function MapControls({
   // Fond de carte (3D / plan / trafic) — également piloté par le moteur, qui éteint
   // le trafic de lui-même au retour en 3D : l'UI suit l'événement plutôt que de
   // dupliquer la règle.
-  // Initialiseur paresseux, et objet stable côté moteur : la barre ne se re-rend
-  // que sur changement réel du fond.
-  const [basemap, setBasemap] = useState(() => engine.getBasemap())
-  useEffect(() => engine.on('basemap', setBasemap), [engine])
+  const basemap = useBasemap()
 
   // Mode piéton — même patron que le fond de carte : le moteur referme le mode de lui-même
   // (bascule 2D, Échap dans le canvas), et la barre suit l'événement plutôt que ses propres

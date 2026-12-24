@@ -198,6 +198,8 @@ export class CatalogStore {
    * annulant celui du clic, donc son cadrage. La zone apparaissait, la caméra non.
    */
   private toRestore = new Set<CatalogKey>()
+  /** Clés prises en charge, réponse attendue : `abortAll` les rend à `toRestore`. */
+  private readonly restoring = new Set<CatalogKey>()
   /**
    * Écriture de la sélection en attente.
    *
@@ -287,7 +289,8 @@ export class CatalogStore {
    * laisserait croire que le catalogue ne fait rien.
    */
   activeCount(): number {
-    return this.selectionKeys.length + this.enabled.size
+    // Une clé qui attend sa source n'est pas sur la carte.
+    return this.selectionKeys.length - this.toRestore.size + this.enabled.size
   }
 
   isShown(key: CatalogKey): boolean {
@@ -427,6 +430,7 @@ export class CatalogStore {
   /** Cette clé est prise en charge : la restauration ne doit plus s'en occuper. */
   claimRestore(key: CatalogKey): void {
     this.toRestore.delete(key)
+    this.restoring.add(key)
   }
 
   /** Nom prêté à une forme anonyme sous cette clé — `undefined` si aucun. */
@@ -542,6 +546,8 @@ export class CatalogStore {
   /** Sortie de la sélection, avec ou sans échec — le retrait est le même geste. */
   remove(key: CatalogKey, failed = false): void {
     this.shown.delete(key)
+    // Sans quoi un plugin inscrit plus tard rechargerait un élément qu'on a retiré.
+    this.toRestore.delete(key)
     this.selectionKeys = removeFromSelection(this.selectionKeys, key)
     this.titles.delete(key)
     this.geometries.delete(key)
@@ -567,6 +573,7 @@ export class CatalogStore {
     for (const key of keys) {
       if (!this.shown.has(key)) continue
       this.shown.delete(key)
+      this.toRestore.delete(key)
       this.titles.delete(key)
       this.geometries.delete(key)
       this.dropMarkers(key)
@@ -601,6 +608,7 @@ export class CatalogStore {
     this.selectionKeys = []
     this.titles.clear()
     this.shown.clear()
+    this.toRestore.clear()
     this.geometries.clear()
     this.clearMarkers()
     this.pending.clear()
@@ -662,6 +670,20 @@ export class CatalogStore {
     return true
   }
 
+  /**
+   * Retire ce qui appartient à ces seules sources. Les clés d'une source jamais vue restent :
+   * son plugin peut s'inscrire plus tard, et leur restauration l'attend (cf. `toRestore`).
+   */
+  purgeDeparted(departed: ReadonlySet<string>): boolean {
+    const known = new Set(this.enabled)
+    for (const key of [...this.selectionKeys, ...this.groups.keys()]) {
+      const parsed = parseCatalogKey(key)
+      if (parsed) known.add(parsed.sourceId)
+    }
+    for (const id of departed) known.delete(id)
+    return this.purge(known)
+  }
+
   setSettings(patch: Partial<CatalogSettings>): void {
     this.settings = { ...this.settings, ...patch }
     if (this.keys) writeStoredJSON(this.keys.settings, { v: SETTINGS_VERSION, ...this.settings })
@@ -688,7 +710,9 @@ export class CatalogStore {
 
   /** Referme un chargement — sans toucher à celui qui l'aurait déjà remplacé. */
   endLoad(key: CatalogKey, ctrl: AbortController): void {
-    if (this.loads.get(key) === ctrl) this.loads.delete(key)
+    if (this.loads.get(key) !== ctrl) return
+    this.loads.delete(key)
+    this.restoring.delete(key)
   }
 
   abortLoad(key: CatalogKey): void {
@@ -699,6 +723,9 @@ export class CatalogStore {
   abortAll(): void {
     for (const c of this.loads.values()) c.abort()
     this.loads.clear()
+    // Coupées, pas refusées : ces clés restent cochées, donc à recharger au prochain montage.
+    for (const key of this.restoring) if (this.shown.has(key) && !this.geometries.has(key)) this.toRestore.add(key)
+    this.restoring.clear()
   }
 
   // ── Interne ──

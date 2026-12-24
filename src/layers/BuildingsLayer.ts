@@ -5,6 +5,7 @@ import type { BuildingsConfig, InternalServerConfig } from '../config/types'
 import { attachPackedBVH, bvhBytes, detachBVH } from '../core/bvh'
 import { latToTileY, lngToTileX, tileXToLng, tileYToLat } from '../core/googleTiles'
 import { trimSlash } from '../core/internalTiles'
+import { isServable } from '../core/publicTiles'
 import { DEG2RAD } from '../core/math'
 import { intersectsView, type Tile, TileQueue, tileRange } from '../core/TileQueue'
 import { BuildingsSource } from '../data/buildingsSource'
@@ -197,6 +198,11 @@ export class BuildingsLayer {
     return this.cache.busy
   }
 
+  /** Le moteur cesse d'alimenter ce calque — cf. `TileQueue.abandonPending`. */
+  abandonPending(): void {
+    this.cache.abandonPending()
+  }
+
   /**
    * Montre ou retire les volumes.
    *
@@ -284,9 +290,9 @@ export class BuildingsLayer {
     this.cache.clear()
   }
 
-  /** Y a-t-il de quoi servir des bâtiments ? (origine renseignée) */
+  /** Y a-t-il de quoi servir des bâtiments ? (gabarit servable) */
   get hasSource(): boolean {
-    return this.origin !== '' && this.cfg.tileUrl !== ''
+    return isServable(this.cfg.tileUrl, this.origin)
   }
 
   /** Mémoire retenue par les volumes montés (octets) — lue par le panneau de réglages. */
@@ -529,9 +535,10 @@ export class BuildingsLayer {
     ;(this.raycaster as THREE.Raycaster & { firstHitOnly?: boolean }).firstHitOnly = true
     // Tableau d'intersections RECYCLÉ : `intersectObject` en alloue un neuf à chaque appel
     // sans ce paramètre, et le survol l'appelle à chaque mouvement du pointeur.
-    this.hits.length = 0
     this.raycaster.intersectObject(this.group, true, this.hits)
     const hit = this.hits[0]
+    // Vidé aussitôt : le tableau retiendrait le mesh d'une tuile évincée jusqu'au prochain pick.
+    this.hits.length = 0
     const face = hit?.faceIndex
     if (!hit || face === undefined || face === null) return null
     const tile = this.byMesh.get(hit.object)

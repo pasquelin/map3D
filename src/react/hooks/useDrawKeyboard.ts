@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef } from 'react'
+import { type RefObject, useEffect } from 'react'
 import type { MapEngine } from '../../core/MapEngine'
 import type { DrawAction, LensApi } from '../context'
 import { type DrawLayer as CoreDrawLayer, type DrawTool, type EraseMode, type SelectMode } from '../../layers/DrawLayer'
@@ -7,6 +7,7 @@ import { inTextInput, matchesEdit, plainKey } from '../components/shortcuts'
 import { isActiveMap } from '../activeMap'
 import { ERASE_MODE_META, SELECT_MODE_META } from '../components/drawControls'
 import type { PedestrianApi } from './usePedestrian'
+import { useSpacePan } from './useSpacePan'
 
 /** Table de raccourcis effective, telle que consommée par le dispatch clavier. */
 type ShortcutTable = Partial<Record<DrawTool | DrawAction, string | false>>
@@ -47,55 +48,11 @@ export function useDrawKeyboard({
   drawKeys: DrawToolShortcuts
   editKeys: EditShortcuts
 }): void {
-  // Barre espace = pan caméra temporaire (le dessin/geste en cours est gelé, pas
-  // perdu) ; Espace+Maj = rotation caméra. Relâcher = reprise exacte de l'outil.
-  const spaceRef = useRef<{ prevMode: ReturnType<MapEngine['getDragMode']> } | null>(null)
-  useEffect(() => {
-    const releaseSpace = () => {
-      coreRef.current?.setRotateHint(false)
-      const held = spaceRef.current
-      if (!held) return
-      spaceRef.current = null
-      engine.setDrawingSuspended(false)
-      coreRef.current?.setSuspended(false)
-      engine.setDragMode(held.prevMode)
-      overlay.parentElement?.classList.remove('m3d-space-pan')
-    }
-    releaseSpaceRef.current = releaseSpace
-    const onDown = (e: KeyboardEvent) => {
-      if (inTextInput(e) || !isActiveMap(engine)) return
-      if (e.code === 'Space' && !e.repeat && toolRef.current !== null) {
-        e.preventDefault()
-        if (spaceRef.current) return
-        spaceRef.current = { prevMode: engine.getDragMode() }
-        engine.setDrawingSuspended(true)
-        coreRef.current?.setSuspended(true)
-        overlay.parentElement?.classList.add('m3d-space-pan')
-        if (e.shiftKey) engine.setDragMode('rotate')
-      } else if (e.key === 'Shift') {
-        if (spaceRef.current) engine.setDragMode('rotate')
-        coreRef.current?.setRotateHint(true)
-      }
-    }
-    const onUp = (e: KeyboardEvent) => {
-      if (e.code === 'Space') releaseSpace()
-      else if (e.key === 'Shift') {
-        if (spaceRef.current) engine.setDragMode(spaceRef.current.prevMode)
-        coreRef.current?.setRotateHint(false)
-      }
-    }
-    // Fenêtre défocalisée pendant le maintien : on relâche proprement.
-    window.addEventListener('keydown', onDown)
-    window.addEventListener('keyup', onUp)
-    window.addEventListener('blur', releaseSpace)
-    return () => {
-      window.removeEventListener('keydown', onDown)
-      window.removeEventListener('keyup', onUp)
-      window.removeEventListener('blur', releaseSpace)
-      releaseSpace()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [engine, overlay])
+  releaseSpaceRef.current = useSpacePan(engine, overlay, {
+    canHold: () => toolRef.current !== null,
+    onHold: (held) => coreRef.current?.setSuspended(held),
+    onShift: (down) => coreRef.current?.setRotateHint(down),
+  })
 
   // Raccourcis clavier (configurables) + Entrée/Échap/Ctrl+Z.
   useEffect(() => {

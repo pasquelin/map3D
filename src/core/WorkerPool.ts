@@ -297,7 +297,13 @@ export class WorkerPool<Req extends PoolMessage, Res extends PoolMessage> {
     // plutôt que de rester en suspens — une promesse jamais résolue gèlerait la file de
     // tuiles pour de bon.
     this.spawnFailed = true
-    if (this.slots.length === 0) this.drainToFallback()
+    if (this.slots.length === 0) {
+      this.drainToFallback()
+      return
+    }
+    // Des survivants au repos ne pompent qu'à leur prochaine réponse : sans tâche en cours,
+    // elle ne viendrait jamais et l'orpheline attendrait sans fin.
+    for (const s of this.slots) if (s.busy === null) this.pump(s)
   }
 
   /** Solde la file par le chemin sans worker (pool entièrement mort). */

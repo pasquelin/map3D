@@ -1,15 +1,6 @@
-import {
-  mdiChevronDown,
-  mdiClose,
-  mdiDotsHorizontal,
-  mdiHistory,
-  mdiMagnify,
-  mdiMapMarkerOutline,
-  mdiTrashCanOutline,
-} from '@mdi/js'
+import { mdiChevronDown, mdiClose, mdiHistory, mdiMagnify, mdiMapMarkerOutline, mdiTrashCanOutline } from '@mdi/js'
 import { UiIcon } from './UiIcon'
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { readStoredJSON, removeStoredKey, writeStoredJSON } from '../../core/storage'
 import { formatLabel } from '../../labels/mergeLabels'
 import { normalizeSearch } from '../../search/match'
@@ -18,10 +9,10 @@ import type { SearchEntry } from '../../search/types'
 import { createGooglePlacesSearch } from '../../search/googlePlaces'
 import type { SearchResult } from '../../shared'
 import { useConfig, useLabels, useMapContext } from '../context'
-import { ContextMenu, type MenuItem } from './ContextMenu'
-import { useFitHeight, useMergedRefs, useNudgeInside } from './panelFit'
+import { type MenuItem } from './ContextMenu'
+import { useFitHeight } from './panelFit'
 import { Swatch } from './Swatch'
-import { rowMenuPosition } from './rowMenuPosition'
+import { useRowMenu } from './RowMenu'
 import { useDismiss } from './useDismiss'
 
 export type { SearchResult } from '../../shared'
@@ -123,12 +114,11 @@ export function SearchBox({
   minQuery: minQueryProp,
   debounceMs: debounceMsProp,
 }: SearchBoxProps) {
-  const { engine, overlay, theme } = useMapContext()
+  const { engine, theme } = useMapContext()
   const labels = useLabels()
   // Contexte et non `engine.config` : au render, le moteur porte encore les réglages
   // de la frame précédente (cf. `useConfig`).
   const config = useConfig()
-  const root = overlay.parentElement
 
   // Les sept réglages de la boîte prennent leur défaut dans la config plutôt que
   // dans des littéraux : `debounceMs` décide du nombre d'appels Places facturés, et
@@ -162,7 +152,7 @@ export function SearchBox({
   const [highlight, setHighlight] = useState(0)
   const listId = useId()
   const optionId = (i: number) => `${listId}-o${i}`
-  const [rowMenu, setRowMenu] = useState<{ key: string; left: number; top: number } | null>(null)
+  const rowMenu = useRowMenu()
   /** null = aucune réponse aboutie du géocodeur pour la requête courante. */
   const [placeEntries, setPlaceEntries] = useState<SearchEntry[] | null>(null)
   const [history, setHistory] = useState<HistoryItem[]>(() => (historyStorageKey ? loadHistory(historyStorageKey) : []))
@@ -172,16 +162,9 @@ export function SearchBox({
   const rootRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const scopeRef = useRef<HTMLDivElement>(null)
-  const menuRef = useRef<HTMLDivElement | null>(null)
-  const [, setNudge] = useNudgeInside()
-  const setMenuEl = useMergedRefs(setNudge, (el) => {
-    menuRef.current = el as HTMLDivElement | null
-  })
-  const closeRowMenu = useCallback(() => setRowMenu(null), [])
 
   useDismiss(rootRef, open, () => setOpen(false))
   useDismiss(scopeRef, scopeOpen, () => setScopeOpen(false))
-  useDismiss(menuRef, rowMenu !== null, closeRowMenu, { wheel: true, captureEscape: true })
   const setResultsPanel = useFitHeight('dropdown', theme.sizing.panelMaxHeight.search)
   // Le menu de portée est un déroulant comme un autre : sur une carte courte, la place
   // restante sous le champ est sa vraie borne — pas un plafond figé dans le CSS.
@@ -360,7 +343,7 @@ export function SearchBox({
     setDebounced('')
     setPlaceEntries(null)
     setOpen(false)
-    setRowMenu(null)
+    rowMenu.close()
   }
 
   /**
@@ -444,10 +427,6 @@ export function SearchBox({
     }
   }
 
-  const openRowMenu = (key: string, btn: HTMLElement) => {
-    if (root) setRowMenu({ key, ...rowMenuPosition(root, btn, theme) })
-  }
-
   const scopeName = scopeGroup === null ? labels.search.scopeAll : groupLabelOf(scopeGroup)
   // Pas de pastille sur « Tout » : elle ne représenterait aucune couleur en
   // particulier, et une teinte neutre se lirait comme une rubrique de plus.
@@ -511,7 +490,7 @@ export function SearchBox({
               aria-label={labels.search.scopeLabel}
               onClick={() => {
                 setScopeOpen((v) => !v)
-                setRowMenu(null)
+                rowMenu.close()
               }}
             >
               {scopeColor && <i className="m3d-search-scopedot" style={{ background: scopeColor }} />}
@@ -613,40 +592,8 @@ export function SearchBox({
                       trailing={
                         e.menu && (
                           <>
-                            <button
-                              type="button"
-                              className="m3d-mlact"
-                              aria-haspopup="menu"
-                              aria-label={formatLabel(labels.markerList.actions, { label: e.title })}
-                              onPointerDown={(ev) => ev.stopPropagation()}
-                              onClick={(ev) => {
-                                ev.stopPropagation()
-                                if (rowMenu?.key === key) closeRowMenu()
-                                else openRowMenu(key, ev.currentTarget)
-                              }}
-                            >
-                              <UiIcon path={mdiDotsHorizontal} />
-                            </button>
-                            {rowMenu?.key === key &&
-                              root &&
-                              createPortal(
-                                // Le menu est PORTALÉ hors de `.m3d-search`, donc hors du
-                                // `rootRef` que surveille `useDismiss` : sans arrêter le
-                                // `pointerdown` ici, cliquer une entrée refermait le panneau
-                                // et démontait le menu AVANT que le `click` n'arrive —
-                                // l'action n'était jamais exécutée. `ContextMenu` n'arrête
-                                // que `click` et `keydown`.
-                                <div onPointerDown={(ev) => ev.stopPropagation()}>
-                                  <ContextMenu
-                                    items={menuItemsFor(e, closeAfterChoice)}
-                                    onClose={closeRowMenu}
-                                    className="m3d-mlmenu"
-                                    style={{ left: rowMenu.left, top: rowMenu.top }}
-                                    panelRef={setMenuEl}
-                                  />
-                                </div>,
-                                root,
-                              )}
+                            {rowMenu.button(key, formatLabel(labels.markerList.actions, { label: e.title }))}
+                            {rowMenu.panel(key, () => menuItemsFor(e, closeAfterChoice))}
                           </>
                         )
                       }
