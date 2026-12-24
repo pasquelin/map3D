@@ -6,6 +6,8 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+## [0.11.0] — 2026-12-24
+
 ### Modifié
 
 - **⚠️ Fond de carte par défaut** : `providers.internal.origin` est vide. Sans serveur, la carte utilise
