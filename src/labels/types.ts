@@ -226,6 +226,8 @@ export type MapLabels = {
     viewHint: string
     /** Badge/aria d'un template qui porte une vue. */
     hasView: string
+    /** Bandeau affiché quand une opération échoue (réseau, fichier illisible). */
+    error: string
   }
   /** `<SearchBox>` (le prop `placeholder` du composant reste prioritaire). */
   search: {

@@ -1,4 +1,5 @@
-import { mdiFilterRemoveOutline, mdiLayersOutline, mdiMagnify } from '@mdi/js'
+import { mdiFilterRemoveOutline, mdiLayersOutline } from '@mdi/js'
+import { PanelSearch } from './PanelSearch'
 import { UiIcon } from './UiIcon'
 import { useMemo, useRef, useState } from 'react'
 import { normalizeSearch } from '../../search/match'
@@ -104,15 +105,7 @@ function TagPanel({ tagLabel }: { tagLabel?: (tag: string) => string }) {
 
   return (
     <>
-      <div className="m3d-tagsearch">
-        <UiIcon path={mdiMagnify} />
-        <input
-          autoFocus
-          value={query}
-          placeholder={labels.tags.searchPlaceholder}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
+      <PanelSearch value={query} placeholder={labels.tags.searchPlaceholder} onChange={setQuery} />
       <div className="m3d-taglist">
         {shown.map(({ tag, count }) => (
           <label key={tag} className="m3d-tagrow">

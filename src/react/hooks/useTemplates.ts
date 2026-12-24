@@ -65,6 +65,8 @@ export type TemplatesView = {
   defaultSaveView: boolean
   /** Une opération réseau (provider) est en cours. */
   busy: boolean
+  /** La dernière opération a échoué (réseau, fichier illisible). Remis à `false` par la suivante. */
+  failed: boolean
   saveCurrent: (name: string, cats: readonly TemplateCategory[], opts?: SaveTemplateOptions) => Promise<void>
   /**
    * Écrase le contenu d'un template existant par l'état courant (mise à jour) : le dessin
@@ -109,6 +111,23 @@ export function useTemplates(opts: UseTemplatesOptions = {}): TemplatesView {
   const providerRef = useRef<TemplateProvider | undefined>(opts.provider)
   providerRef.current = opts.provider
   const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  /**
+   * Opération asynchrone : porte `busy` et `failed`, et laisse l'erreur à l'appelant. Coupée par
+   * `signal`, elle ne touche plus aux deux : ils appartiennent à la requête qui l'a remplacée.
+   */
+  const track = useCallback(async <R>(op: () => Promise<R>, signal?: AbortSignal): Promise<R> => {
+    setBusy(true)
+    setFailed(false)
+    try {
+      return await op()
+    } catch (e) {
+      if (!signal?.aborted) setFailed(true)
+      throw e
+    } finally {
+      if (!signal?.aborted) setBusy(false)
+    }
+  }, [])
 
   const categories = opts.categories ?? cfg.categories
   const defaultCategories = opts.defaultCategories ?? cfg.defaultCategories
@@ -145,27 +164,23 @@ export function useTemplates(opts: UseTemplatesOptions = {}): TemplatesView {
     listCtlRef.current?.abort()
     const ctl = new AbortController()
     listCtlRef.current = ctl
-    setBusy(true)
     try {
-      const remote = await provider.list(ctl.signal)
+      const remote = await track(() => provider.list(ctl.signal), ctl.signal)
       if (ctl.signal.aborted) return
       // La liste distante fait foi : elle écrase la vue (templates marqués `api`).
       reg.setAll(remote.map((t) => ({ ...t, origin: 'api' })))
     } catch (e) {
       // Coupée par nous : ce n'est pas une erreur, et il n'y a rien à écrire.
-      if (ctl.signal.aborted) return
-      throw e
-    } finally {
-      // Une requête remplacée ne doit pas éteindre l'indicateur de celle qui la suit.
-      if (!ctl.signal.aborted) setBusy(false)
+      if (!ctl.signal.aborted) throw e
     }
-  }, [reg])
+  }, [reg, track])
   useEffect(() => () => listCtlRef.current?.abort(), [])
 
   // Synchro initiale : dès qu'un provider est présent, sa liste prend la main sur le
   // localStorage (des templates d'autres utilisateurs ont pu être publiés).
   useEffect(() => {
-    void refresh()
+    // L'échec est déjà publié par `failed` ; sans ce `catch`, il ressortait en rejet non géré.
+    refresh().catch(() => {})
   }, [refresh])
 
   const saveCurrent = useCallback(
@@ -187,18 +202,14 @@ export function useTemplates(opts: UseTemplatesOptions = {}): TemplatesView {
         updatedAt: now,
       }
       if (provider) {
-        setBusy(true)
-        try {
-          const saved = await provider.save(base)
-          reg.save({ ...saved, origin: 'api' })
-        } finally {
-          setBusy(false)
-        }
+        const saved = await track(() => provider.save(base))
+        reg.save({ ...saved, origin: 'api' })
       } else {
+        setFailed(false)
         reg.save(base)
       }
     },
-    [reg, engine],
+    [reg, engine, track],
   )
 
   const updateFromDrawing = useCallback(
@@ -224,18 +235,14 @@ export function useTemplates(opts: UseTemplatesOptions = {}): TemplatesView {
       }
       const provider = providerRef.current
       if (provider && current.origin === 'api') {
-        setBusy(true)
-        try {
-          const saved = await provider.update(id, { content: next.content, stats: next.stats })
-          reg.save({ ...saved, origin: 'api' })
-        } finally {
-          setBusy(false)
-        }
+        const saved = await track(() => provider.update(id, { content: next.content, stats: next.stats }))
+        reg.save({ ...saved, origin: 'api' })
       } else {
+        setFailed(false)
         reg.save(next)
       }
     },
-    [reg, engine],
+    [reg, engine, track],
   )
 
   const apply = useCallback(
@@ -287,36 +294,24 @@ export function useTemplates(opts: UseTemplatesOptions = {}): TemplatesView {
     async (id: string, name: string) => {
       const provider = providerRef.current
       if (provider) {
-        setBusy(true)
-        try {
-          const saved = await provider.update(id, { name })
-          reg.save({ ...saved, origin: 'api' })
-        } finally {
-          setBusy(false)
-        }
+        const saved = await track(() => provider.update(id, { name }))
+        reg.save({ ...saved, origin: 'api' })
       } else {
+        setFailed(false)
         reg.rename(id, name)
       }
     },
-    [reg],
+    [reg, track],
   )
 
   const remove = useCallback(
     async (id: string) => {
       const provider = providerRef.current
-      if (provider) {
-        setBusy(true)
-        try {
-          await provider.remove(id)
-          reg.remove(id)
-        } finally {
-          setBusy(false)
-        }
-      } else {
-        reg.remove(id)
-      }
+      if (provider) await track(() => provider.remove(id))
+      else setFailed(false)
+      reg.remove(id)
     },
-    [reg],
+    [reg, track],
   )
 
   const exportFile = useCallback(
@@ -333,8 +328,13 @@ export function useTemplates(opts: UseTemplatesOptions = {}): TemplatesView {
 
   const importFile = useCallback(
     async (file: File) => {
-      const parsed = JSON.parse(await file.text()) as { format?: string; template?: Template }
-      if (parsed.format !== M3DT_FORMAT || !parsed.template?.content) return
+      const parsed = await track(
+        async () => JSON.parse(await file.text()) as { format?: string; template?: Template } | null,
+      )
+      if (parsed?.format !== M3DT_FORMAT || !parsed.template?.content) {
+        setFailed(true)
+        return
+      }
       // Un fichier de vue seule n'a pas de dessin : exiger `draw` rejetait tout template
       // de site. La collection vide est un contenu valide, pas un trou.
       const draw = parsed.template.content.draw ?? EMPTY_COLLECTION
@@ -353,7 +353,7 @@ export function useTemplates(opts: UseTemplatesOptions = {}): TemplatesView {
         updatedAt: now,
       })
     },
-    [reg, labels.importedName],
+    [reg, labels.importedName, track],
   )
 
   // `reg.list()` réalloue `[...values]` : ne le refaire que quand la version change
@@ -375,6 +375,7 @@ export function useTemplates(opts: UseTemplatesOptions = {}): TemplatesView {
       saveView,
       defaultSaveView,
       busy,
+      failed,
       saveCurrent,
       updateFromDrawing,
       apply,
@@ -393,6 +394,7 @@ export function useTemplates(opts: UseTemplatesOptions = {}): TemplatesView {
       saveView,
       defaultSaveView,
       busy,
+      failed,
       saveCurrent,
       updateFromDrawing,
       apply,

@@ -6,7 +6,9 @@ Le fond de carte 2D vient soit de **votre propre serveur de tuiles** (`internal`
 défaut), soit de **Google Map Tiles** (`external`). Le choix est un réglage : rien à
 recâbler, rien à remonter.
 
-⚠️ L'origine par défaut désigne le serveur du projet : **remplacez-la par la vôtre**.
+Par défaut, sans serveur, la carte utilise les services publics OpenStreetMap (fond) et OpenFreeMap
+(bâtiments), et affiche leurs mentions. Donnez votre `origin` pour utiliser **votre** serveur : plus rien
+ne part vers les services publics.
 
 ```tsx
 <Map
@@ -132,7 +134,7 @@ const [provider, setProvider] = useState<TileProvider>('external')
 ```
 
 Si le fournisseur choisi n'a pas de quoi servir — `external` sans clé, `internal` sans
-`providers.internal.origin` — **aucun fond 2D n'est proposé** plutôt qu'un fond qui répondrait en erreur à
+`origin` ni service public (`providers.public.tiles.url` vide) — **aucun fond 2D n'est proposé** plutôt qu'un fond qui répondrait en erreur à
 chaque tuile. La carte repasse alors en mode `'3d'`, et les boutons correspondants
 disparaissent (§ 4).
 
@@ -159,7 +161,7 @@ const { canPlan, can3d, trafficAvailable } = engine.getBasemap()
 Trois règles derrière ce tableau :
 
 - **Chaque bouton dépend de SA destination**, pas de l'autre. `2D` demande un fond plat
-  servable (`canPlan` : clé Google, ou `origin`), `3D` du volume servable (`can3d` : un
+  servable (`canPlan` : clé Google, `origin`, ou service public), `3D` du volume servable (`can3d` : un
   tileset photoréaliste en `external`, du relief ou des bâtiments en `internal`). Les deux
   axes étant indépendants, l'un peut être proposé sans l'autre.
 - **Le moteur applique la même règle que la barre** : `setMapMode` vers un mode sans rien

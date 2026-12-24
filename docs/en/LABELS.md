@@ -127,6 +127,7 @@ Top-right panel: list, save, share. See [TEMPLATES.md](TEMPLATES.md).
 | `templates.view` | “Also save the view” checkbox in the save form. | `'Vue'` |
 | `templates.viewHint` | Hint for the “View” checkbox — what it actually carries. | `'Position, orientation, type de carte et couches affichées'` |
 | `templates.hasView` | Badge/aria for a template that carries a view. | `'Ce template rouvre sa vue'` |
+| `templates.error` | Banner shown when an operation fails (network, unreadable file). | `'L’opération a échoué'` |
 
 ## `search` — Unified search
 
@@ -433,7 +434,7 @@ Names of the remarkable lines and label formatting — see the [GRATICULE.md](GR
 
 ## `stats` — 📊 Diagnostics panel
 
-Labels for the panel opened by the “Infos” row of the “Settings” menu. **Camera** metrics are not listed here: they are named by [`readout`](#readout--🌍-view-readout-block) below, and the panel reuses them as-is — restating them would create two labels for one metric, which a host could translate differently.
+Labels for the panel opened by the “Infos” row of the “Settings” menu. **Camera** metrics are not listed here: they are named by [`readout`](#readout---view-readout-block) below, and the panel reuses them as-is — restating them would create two labels for one metric, which a host could translate differently.
 
 > **Note.** Defaults are the real French strings of the library — they are data, not text to translate in this reference.
 
@@ -719,6 +720,7 @@ export const labels: MapLabels = {
     view: 'Vue',
     viewHint: 'Position, orientation, type de carte et couches affichées',
     hasView: 'Ce template rouvre sa vue',
+    error: 'L’opération a échoué',
   },
   search: {
     placeholder: 'Rechercher sur la carte…',

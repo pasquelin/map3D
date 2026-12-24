@@ -44,7 +44,7 @@ Généré depuis `src/theme/defaultTheme.ts` et `src/theme/types.ts`.
 | `colors.cluster.stroke` | Contour clair des parts du donut (épaisseur `clusters.strokeWidth`). | `'#ffffff'` |
 | `colors.draw.palette` | Palette proposée par le sélecteur de couleur du dessin. | `["#F0503A", "#EE8F0A", "#079A7D", "#2E7CF6", "#6344F0", "#101828"]` |
 | `colors.draw.default` | Couleur d'une forme nouvellement tracée. | `'#2E7CF6'` |
-| `colors.ui.panel` | Fond des panneaux et barres (translucide). | `'rgba(20,26,30,0.9)'` |
+| `colors.ui.panel` | Fond des panneaux et barres. Sa transparence ne sert qu'avec `surfaces.blur` ; sinon il est rendu opaque. | `'rgba(20,26,30,0.9)'` |
 | `colors.ui.text` | Texte principal. | `'#f8fafc'` |
 | `colors.ui.muted` | Texte secondaire, libellés discrets. | `'#94a3b8'` |
 | `colors.ui.accent` | Couleur d'accent : état actif, focus, sélection. | `'#2E7CF6'` |
@@ -72,6 +72,12 @@ Généré depuis `src/theme/defaultTheme.ts` et `src/theme/types.ts`.
 | `colors.readable.threshold` | Luminance perçue au-delà de laquelle le fond est jugé clair. | `0.6` |
 | `colors.pinShade.color` | Assombrissement du bas d'une pastille de dock à couleur explicite (`color-mix`). | `'#000000'` |
 | `colors.pinShade.percent` | Part (%) de `pinShade.color` dans le mélange. | `45` |
+
+## `surfaces` — Matière des barres et panneaux
+
+| Clé | Description | Défaut |
+| --------------- | ----------- | ------ |
+| `surfaces.blur` | **Optionnel.** Verre dépoli : rayon du flou (px) de la carte vue à travers la surface. À `0`, la surface est opaque et sa teinte ne bouge pas. Au-delà, elle suit la carte : les barres scintillent quand la carte bouge, et le navigateur recalcule le flou à chaque image. | `0` |
 
 ## `shadows` — Ombres
 

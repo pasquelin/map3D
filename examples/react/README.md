@@ -22,7 +22,7 @@ cp examples/react/.env.example examples/react/.env
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `VITE_CESIUM_ION_TOKEN` | Google Photorealistic 3D Tiles via Cesium ion (entrée à part, cf. ci-dessous). Sans lui : globe ellipsoïde de repli. |
 | `VITE_GOOGLE_MAPS_KEY`  | Fond 2D externe, trafic, recherche de lieux, routage (fournisseur `external`).                                       |
-| `VITE_TILE_ORIGIN`      | Origine du serveur de tuiles auto-hébergé (fournisseur `internal`, le défaut).                                       |
+| `VITE_TILE_ORIGIN`      | Origine du serveur de tuiles auto-hébergé (fournisseur `internal`). Vide : services publics.                                       |
 | `VITE_WINDY_API_KEY`    | Clé du plugin optionnel `windy` (cf. ci-dessous). Se renseigne aussi dans le hub.                                    |
 
 Toutes sont facultatives : sans aucune, la carte démarre sur le globe de repli.

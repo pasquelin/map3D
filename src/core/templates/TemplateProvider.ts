@@ -8,7 +8,7 @@
 
 import { defaultConfig } from '../../config/defaultConfig'
 import type { TemplatesConfig } from '../../config/types'
-import { fetchWithPolicy } from '../fetchPolicy'
+import { fetchJsonWithPolicy, fetchWithPolicy } from '../fetchPolicy'
 import type { Template } from './types'
 
 export type TemplateProvider = {
@@ -39,32 +39,33 @@ export function createHttpTemplateProvider(initial?: Partial<TemplatesConfig>): 
   const policy = () => cfg.fetch ?? defaultConfig.providers.templates.fetch
   const headers = (): Record<string, string> => ({ 'Content-Type': 'application/json', ...(cfg.headers ?? {}) })
 
-  const json = async <T>(res: Response): Promise<T> => (await res.json()) as T
-
   return {
     async list(signal) {
-      const res = await fetchWithPolicy(base(), { method: 'GET', headers: headers() }, policy(), signal, 'templates')
-      return json<Template[]>(res)
+      return fetchJsonWithPolicy<Template[]>(
+        base(),
+        { method: 'GET', headers: headers() },
+        policy(),
+        signal,
+        'templates',
+      )
     },
     async save(template, signal) {
-      const res = await fetchWithPolicy(
+      return fetchJsonWithPolicy<Template>(
         base(),
         { method: 'POST', headers: headers(), body: JSON.stringify(template) },
         policy(),
         signal,
         'templates',
       )
-      return json<Template>(res)
     },
     async update(id, patch, signal) {
-      const res = await fetchWithPolicy(
+      return fetchJsonWithPolicy<Template>(
         `${base()}/${encodeURIComponent(id)}`,
         { method: 'PATCH', headers: headers(), body: JSON.stringify(patch) },
         policy(),
         signal,
         'templates',
       )
-      return json<Template>(res)
     },
     async remove(id, signal) {
       await fetchWithPolicy(

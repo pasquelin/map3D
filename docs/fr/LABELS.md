@@ -119,6 +119,7 @@ Panneau haut-droite : liste, sauvegarde, partage. Cf. [TEMPLATES.md](TEMPLATES.m
 | `templates.view` | Case « mémoriser la vue » du formulaire de sauvegarde. | `'Vue'` |
 | `templates.viewHint` | Consigne de la case « Vue » — ce qu'elle emporte réellement. | `'Position, orientation, type de carte et couches affichées'` |
 | `templates.hasView` | Badge/aria d'un template qui porte une vue. | `'Ce template rouvre sa vue'` |
+| `templates.error` | Bandeau affiché quand une opération échoue (réseau, fichier illisible). | `'L’opération a échoué'` |
 
 ## `search` — Recherche unifiée
 
@@ -425,7 +426,7 @@ Noms des lignes remarquables et formatage des étiquettes — cf. le guide [GRAT
 
 ## `stats` — 📊 Panneau de diagnostic
 
-Libellés du panneau ouvert par la ligne « Infos » du menu « Réglages ». Les grandeurs de **caméra** n'y figurent pas : elles sont nommées par [`readout`](#readout--🌍-bloc-de-lecture-de-la-vue) ci-dessous, et le panneau les reprend telles quelles — les redire ici créerait deux libellés pour une même grandeur, qu'un hôte pourrait traduire différemment.
+Libellés du panneau ouvert par la ligne « Infos » du menu « Réglages ». Les grandeurs de **caméra** n'y figurent pas : elles sont nommées par [`readout`](#readout---bloc-de-lecture-de-la-vue) ci-dessous, et le panneau les reprend telles quelles — les redire ici créerait deux libellés pour une même grandeur, qu'un hôte pourrait traduire différemment.
 
 | Clé | Rôle | Défaut |
 | --- | --- | --- |
@@ -705,6 +706,7 @@ export const labels: MapLabels = {
     view: 'Vue',
     viewHint: 'Position, orientation, type de carte et couches affichées',
     hasView: 'Ce template rouvre sa vue',
+    error: 'L’opération a échoué',
   },
   search: {
     placeholder: 'Rechercher sur la carte…',

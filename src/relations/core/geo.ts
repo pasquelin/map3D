@@ -8,6 +8,8 @@ import { boundsOfCircle } from '../../core/bounds'
 import { DEG2RAD, EARTH_RADIUS_EQUATOR, M_PER_DEG, RAD2DEG } from '../../core/math'
 import type { LatLng } from '../../shared'
 
+export const samePoint = (a: LatLng, b: LatLng): boolean => a.lat === b.lat && a.lng === b.lng
+
 /** Distance orthodromique (m). SEULE implémentation de haversine du dépôt. */
 export function haversineMeters(a: LatLng, b: LatLng): number {
   const dLat = (b.lat - a.lat) * DEG2RAD

@@ -102,6 +102,8 @@ export function CatalogList({ source, query, tipId, side }: CatalogListProps) {
   const attachViewport = useCallback((el: HTMLDivElement) => {
     viewportRef.current = el
     setViewportHeight(el.clientHeight)
+    // Nœud neuf, donc en haut : l'ancien défilement laissait la fenêtre rendue hors de vue.
+    setScrollTop(el.scrollTop)
     const ro = new ResizeObserver(() => setViewportHeight(el.clientHeight))
     ro.observe(el)
     // React 19 exploite la fonction rendue par une callback ref : un `useEffect` de
