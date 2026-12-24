@@ -352,6 +352,16 @@ export function arrowHead(points: readonly Pt[], width: number): THREE.BufferGeo
   return g
 }
 
+/** Nombre de côtés d'un prisme — `0` si le contour ou les hauteurs ne donnent pas de volume. */
+function prismSpans(caller: string, points: readonly Pt[], baseY: number, topY: number, closed: boolean): number {
+  if (points.length < 2 || !Number.isFinite(baseY) || !Number.isFinite(topY) || topY <= baseY) return 0
+  if (!allFinite(points)) {
+    rejected(caller)
+    return 0
+  }
+  return closed ? points.length : points.length - 1
+}
+
 /**
  * Arêtes d'un prisme, en segments de ligne : l'anneau du bas, les **montants**
  * verticaux à chaque sommet, et l'anneau du couvercle. Sans elles un volume
@@ -368,9 +378,8 @@ export function prismEdges(
   topY: number,
   closed: boolean,
 ): THREE.BufferGeometry | null {
-  if (points.length < 2 || !Number.isFinite(baseY) || !Number.isFinite(topY) || topY <= baseY) return null
-  if (!allFinite(points)) return rejected('prismEdges')
-  const spans = closed ? points.length : points.length - 1
+  const spans = prismSpans('prismEdges', points, baseY, topY, closed)
+  if (spans === 0) return null
   // 2 sommets par montant, 2 par segment d'anneau (bas + haut).
   const pos = new Float32Array((points.length + spans * 2) * 2 * 3)
   const push = vertexWriter(pos)
@@ -406,10 +415,8 @@ export function prismWalls(
   topY: number,
   closed: boolean,
 ): THREE.BufferGeometry | null {
-  if (points.length < 2 || !Number.isFinite(baseY) || !Number.isFinite(topY) || topY <= baseY) return null
-  if (!allFinite(points)) return rejected('prismWalls')
-  const segments = closed ? points.length : points.length - 1
-  if (segments < 1) return null
+  const segments = prismSpans('prismWalls', points, baseY, topY, closed)
+  if (segments === 0) return null
   const pos = new Float32Array(segments * 6 * 3)
   const push = vertexWriter(pos)
   for (let i = 0; i < segments; i++) {

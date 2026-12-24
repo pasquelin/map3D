@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { PluginField } from '../../plugins/types'
 
 /**
@@ -26,6 +27,44 @@ export function PluginConfigControls({
   )
 }
 
+type NumberField = Extract<PluginField, { type: 'number' }>
+
+/**
+ * Curseur et champ d'un même nombre. Le brouillon ne garde qu'une saisie invalide : un
+ * champ vidé ou hors bornes n'atteint pas le plugin, la valeur est bornée à la sortie du champ.
+ */
+function NumberControl({ field, value, set }: { field: NumberField; value: number; set: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const { min, max, step } = field
+  const clamp = (v: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v))
+  return (
+    <span className="m3d-plugin-number">
+      {(['range', 'number'] as const).map((type) => (
+        <input
+          key={type}
+          type={type}
+          aria-label={field.label}
+          min={min}
+          max={max}
+          step={step}
+          value={type === 'number' && draft !== null ? draft : value}
+          onChange={(e) => {
+            const v = e.target.valueAsNumber
+            const valid = v === clamp(v)
+            setDraft(valid ? null : e.target.value)
+            if (valid) set(v)
+          }}
+          onBlur={(e) => {
+            const v = clamp(e.target.valueAsNumber)
+            if (draft !== null && Number.isFinite(v)) set(v)
+            setDraft(null)
+          }}
+        />
+      ))}
+    </span>
+  )
+}
+
 function renderControl(field: PluginField, value: unknown, set: (v: unknown) => void) {
   switch (field.type) {
     case 'boolean':
@@ -38,26 +77,7 @@ function renderControl(field: PluginField, value: unknown, set: (v: unknown) => 
         />
       )
     case 'number':
-      return (
-        <span className="m3d-plugin-number">
-          <input
-            type="range"
-            min={field.min}
-            max={field.max}
-            step={field.step}
-            value={Number(value)}
-            onChange={(e) => set(e.target.valueAsNumber)}
-          />
-          <input
-            type="number"
-            min={field.min}
-            max={field.max}
-            step={field.step}
-            value={Number(value)}
-            onChange={(e) => set(e.target.valueAsNumber)}
-          />
-        </span>
-      )
+      return <NumberControl field={field} value={Number(value)} set={set} />
     case 'string':
       return (
         <input
