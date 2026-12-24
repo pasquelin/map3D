@@ -429,7 +429,8 @@ api.toGeoJSON() / api.fromGeoJSON(fc)        // remplacement en bloc
 
 **`{ silent: true }` supprime *toute* émission d'event** (granulaire **et**
 `onChange`) : indispensable pour réinjecter une réponse de votre backend sans
-relancer la mutation qui vient de la produire.
+relancer la mutation qui vient de la produire. Une mutation silencieuse n'est **pas
+annulable** : `Ctrl+Z` défait les gestes de l'utilisateur, jamais vos données.
 
 Dans un patch, `style` est **fusionné champ par champ** mais `meta` est **remplacée** :
 

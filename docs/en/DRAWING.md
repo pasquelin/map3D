@@ -417,7 +417,8 @@ api.toGeoJSON() / api.fromGeoJSON(fc)        // wholesale replacement
 
 **`{ silent: true }` suppresses *every* event emission** (granular **and**
 `onChange`): indispensable to re-inject a response from your backend without
-re-triggering the mutation that just produced it.
+re-triggering the mutation that just produced it. A silent mutation is **not
+undoable**: `Ctrl+Z` reverts the user's gestures, never your data.
 
 In a patch, `style` is **merged field by field** but `meta` is **replaced**:
 
