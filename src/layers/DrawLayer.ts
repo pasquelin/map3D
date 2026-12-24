@@ -239,9 +239,30 @@ export type ShapePatch = {
 /**
  * Mutation programmatique : `silent` n'émet **aucun** event (ni granulaire, ni
  * `onChange`). Indispensable quand l'hôte réinjecte dans la carte ce qu'il vient de
- * recevoir de son backend — sans quoi l'écho relancerait sa propre mutation.
+ * recevoir de son backend — sans quoi l'écho relancerait sa propre mutation. Elle n'est
+ * pas annulable non plus : Ctrl+Z défait les gestes de l'utilisateur, pas une synchronisation.
  */
 export type MutateOptions = { silent?: boolean }
+
+/** Écrit un patch dans une forme — vivante, ou figée dans l'historique. */
+function applyPatch(d: Drawing, patch: ShapePatch): void {
+  if (patch.points !== undefined) d.points = patch.points.map((p) => ({ lat: p.lat, lng: p.lng }))
+  if (patch.closed !== undefined) d.closed = patch.closed
+  if (patch.title !== undefined) d.title = patch.title || undefined
+  if (patch.tags !== undefined) d.tags = [...patch.tags]
+  if (patch.locked !== undefined) d.locked = patch.locked || undefined
+  if (patch.meta !== undefined) d.meta = patch.meta
+  const st = patch.style
+  if (st) {
+    if (st.color !== undefined) d.color = st.color
+    if (st.fillColor !== undefined) d.fillColor = st.fillColor
+    if (st.width !== undefined) d.width = st.width
+    if (st.fillOpacity !== undefined) d.fillOpacity = st.fillOpacity
+    if (st.strokeOpacity !== undefined) d.strokeOpacity = st.strokeOpacity
+    if (st.stroke !== undefined) d.stroke = st.stroke
+    if (st.radius !== undefined && d.kind === 'rect') d.radius = st.radius
+  }
+}
 
 /** Motif de refus d'une forme (cf. `DrawConstraints`). */
 export type DrawRejectReason = 'outOfLimits' | 'maxArea' | 'overlap'
@@ -1042,9 +1063,10 @@ export class DrawLayer implements Layer {
 
   /** Insère une forme et renvoie son id (généré si absent). */
   addShape(shape: NewShape, opts: MutateOptions = {}): string {
-    this.history.push(this.drawings)
+    if (!opts.silent) this.history.push(this.drawings)
     const d = this.insertShape(shape)
-    if (!opts.silent) {
+    if (opts.silent) this.history.rebase((snap) => [...snap, structuredClone(d)])
+    else {
       this.onShapeAdd?.(this.toShape(d))
       this.emitChange()
     }
@@ -1085,27 +1107,12 @@ export class DrawLayer implements Layer {
   updateShape(id: string, patch: ShapePatch, opts: MutateOptions = {}): boolean {
     const d = this.byId.get(id)
     if (!d) return false
-    this.history.push(this.drawings)
+    if (!opts.silent) this.history.push(this.drawings)
     // La géométrie change → l'ancre bouge : hauteur et résolution mémoïsées sont
     // périmées (même précaution que `commitEdit`), sinon la forme est drapée à la
     // hauteur de son ancien emplacement.
     const moved = patch.points !== undefined
-    if (moved) d.points = patch.points!.map((p) => ({ lat: p.lat, lng: p.lng }))
-    if (patch.closed !== undefined) d.closed = patch.closed
-    if (patch.title !== undefined) d.title = patch.title || undefined
-    if (patch.tags !== undefined) d.tags = [...patch.tags]
-    if (patch.locked !== undefined) d.locked = patch.locked || undefined
-    if (patch.meta !== undefined) d.meta = patch.meta
-    const st = patch.style
-    if (st) {
-      if (st.color !== undefined) d.color = st.color
-      if (st.fillColor !== undefined) d.fillColor = st.fillColor
-      if (st.width !== undefined) d.width = st.width
-      if (st.fillOpacity !== undefined) d.fillOpacity = st.fillOpacity
-      if (st.strokeOpacity !== undefined) d.strokeOpacity = st.strokeOpacity
-      if (st.stroke !== undefined) d.stroke = st.stroke
-      if (st.radius !== undefined && d.kind === 'rect') d.radius = st.radius
-    }
+    applyPatch(d, patch)
     if (moved) {
       this.heights.delete(d.id)
       this.builtMpp.delete(d.id)
@@ -1113,7 +1120,12 @@ export class DrawLayer implements Layer {
     }
     this.rebuildOne(d, false)
     this.overlayDirty = true
-    if (!opts.silent) {
+    if (opts.silent) {
+      this.history.rebase((snap) => {
+        for (const past of snap) if (past.id === id) applyPatch(past, patch)
+        return snap
+      })
+    } else {
       this.onShapeUpdate?.(this.toShape(d))
       this.emitChange()
     }
@@ -1126,13 +1138,14 @@ export class DrawLayer implements Layer {
     if (!d) return false
     // Un geste d'édition en cours sur cette forme reconstruirait un mesh fantôme.
     if (this.editCtl.active) this.editCtl.abort()
-    this.history.push(this.drawings)
+    if (!opts.silent) this.history.push(this.drawings)
     const gone = this.toShape(d)
     this.dropDrawing(id)
     this.byId.delete(id)
     this.drawings = this.drawings.filter((x) => x.id !== id)
     this.selection.prune()
-    if (!opts.silent) {
+    if (opts.silent) this.history.rebase((snap) => snap.filter((past) => past.id !== id))
+    else {
       this.onShapeDelete?.(gone)
       this.emitChange()
     }
@@ -1146,7 +1159,7 @@ export class DrawLayer implements Layer {
    */
   replaceShapes(shapes: readonly NewShape[], opts: MutateOptions = {}): void {
     const before = new Map(this.drawings.map((d) => [d.id, this.toShape(d)]))
-    this.history.push(this.drawings)
+    if (!opts.silent) this.history.push(this.drawings)
     this.editCtl.abort()
     for (const d of this.drawings) this.dropDrawing(d.id)
     this.drawings = []
@@ -1154,10 +1167,32 @@ export class DrawLayer implements Layer {
     this.cancelLive()
     for (const s of shapes) this.insertShape(s)
     this.selection.prune()
-    if (!opts.silent) {
+    if (opts.silent) this.rebaseHistory(before)
+    else {
       this.emitDiff(before)
       this.emitChange()
     }
+  }
+
+  /**
+   * Reporte un remplacement silencieux dans l'historique, forme par forme : ce que l'hôte a
+   * ajouté, retiré ou changé fait foi partout, et une forme qu'il renvoie telle quelle garde
+   * ses étapes d'annulation.
+   */
+  private rebaseHistory(before: ReadonlyMap<string, DrawnShape>): void {
+    const incoming = new Map<string, Drawing>()
+    for (const d of this.drawings) {
+      const prev = before.get(d.id)
+      if (!prev || !sameShape(prev, this.toShape(d))) incoming.set(d.id, d)
+    }
+    this.history.rebase((snap) => {
+      const kept = snap
+        .filter((past) => this.byId.has(past.id) || !before.has(past.id))
+        .map((past) => (incoming.has(past.id) ? structuredClone(incoming.get(past.id)!) : past))
+      const known = new Set(kept.map((past) => past.id))
+      const added = [...incoming.values()].filter((d) => !before.has(d.id) && !known.has(d.id))
+      return [...kept, ...added.map((d) => structuredClone(d))]
+    })
   }
 
   // ── Sélection ──
