@@ -37,9 +37,7 @@ export const defaultTheme: MapTheme = {
       default: '#2E7CF6',
     },
     ui: {
-      // Verre dépoli : l'opacité doit rester LÉGÈRE pour que le `backdrop-filter` des
-      // surfaces se voie. À 0.92 il ne restait que 8 % de fond visible — le flou était
-      // bien appliqué, mais invisible, et toutes les surfaces paraissaient opaques.
+      // L'alpha ne sert qu'au verre dépoli (`surfaces.blur`) : `themeToVars` l'ignore sinon.
       panel: 'rgba(20,26,30,0.9)',
       text: '#f8fafc',
       muted: '#94a3b8',
@@ -78,6 +76,7 @@ export const defaultTheme: MapTheme = {
     // type les déclare depuis le début.
     marquee: { fill: 'rgba(255,255,255,0.12)', stroke: '#000000', under: '#ffffff' },
   },
+  surfaces: { blur: 0 },
   shadows: {
     sm: '0 1px 2px rgba(0,0,0,0.3)',
     md: '0 3px 8px rgba(0,0,0,0.35),0 1px 2px rgba(0,0,0,0.3)',

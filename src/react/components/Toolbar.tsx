@@ -12,6 +12,7 @@ import { type MapEngine, zoomForAltitude } from '../../core/MapEngine'
 import type { DrawTool, EraseMode, MeasureTool, SelectMode } from '../../layers/DrawLayer'
 import { LensContext, ToolbarContext, useConfig, useLabels, useMapContext, useToolbar } from '../context'
 import type { ToolbarApi } from '../context'
+import { useBasemap } from '../hooks/useBasemap'
 import { useDrawing } from '../hooks/useDrawing'
 import { DEFAULT_DRAW_TOOLS, SELECT_MODE_META, TOOL_ICONS } from './drawControls'
 import { useYieldsToDropdown } from './Dropdown'
@@ -97,6 +98,7 @@ export function Toolbar({
   // court-circuiterait dès qu'une prop est fournie — même piège que `ToolButton`.
   const config = useConfig()
   const minZoom = minZoomProp ?? config.toolbar.minZoom
+  const band = config.performance.markerZoomBand
   const hideHistory = config.toolbar.autoHide.history
   // Un outil externe actif (loupe, pick de bâtiment) doit "éteindre" la main : sinon
   // `tool === null` surligne Naviguer alors qu'un autre outil est actif (deux items
@@ -106,10 +108,17 @@ export function Toolbar({
   const labels = useLabels()
   const [hidden, setHidden] = useState(true)
   useEffect(() => {
-    const below = (altitude: number) => zoomForAltitude(Math.max(1, altitude - engine.terrainHeight)) < minZoom
-    setHidden(below(engine.camera.getState().altitude))
-    return engine.on('camera', (s) => setHidden(below(s.altitude)))
-  }, [engine, minZoom])
+    // La barre s'ouvre au seuil exact, mais ne se retire qu'une bande plus bas : posée sur
+    // le seuil, elle entrait et sortait à chaque tressaillement de la caméra.
+    let shown = false
+    const sync = (altitude: number) => {
+      const zoom = zoomForAltitude(Math.max(1, altitude - engine.terrainHeight))
+      shown = zoom >= (shown ? minZoom - band : minZoom)
+      setHidden(!shown)
+    }
+    sync(engine.camera.getState().altitude)
+    return engine.on('camera', (s) => sync(s.altitude))
+  }, [engine, minZoom, band])
 
   // La barre qui se retire RELÂCHE tout ce qu'elle pilote, et revient à la main.
   //
@@ -317,8 +326,7 @@ function useBuildingPick(): { picking: boolean; canPick: boolean; engine: MapEng
   const { engine } = useMapContext()
   const [picking, setPicking] = useState(() => engine.getBuildingPickMode())
   useEffect(() => engine.on('buildingpickmode', setPicking), [engine])
-  const [canPick, setCanPick] = useState(() => engine.getBasemap().canPickBuildings)
-  useEffect(() => engine.on('basemap', (b) => setCanPick(b.canPickBuildings)), [engine])
+  const canPick = useBasemap().canPickBuildings
   return { picking, canPick, engine }
 }
 

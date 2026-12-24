@@ -41,6 +41,8 @@ cover each one **in depth**.
 
 | Guide | Contents |
 |---|---|
+| [GETTING_STARTED.md](GETTING_STARTED.md) | **start here**: install, first map, Next.js, Electron, basemap, going live |
+| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | symptom → cause → fix |
 | [MARKERS.md](MARKERS.md) | points, `MarkerData`, clustering, selection, follow, zoom-gated scenery, repositioning, dock, performance |
 | [ZONES.md](ZONES.md) | zones and draped shapes, volumetric extrusion, geodesic predicates, framing, paths |
 | [CATALOG.md](CATALOG.md) | remote entity catalog: paginated sources, aggregates with children, tri-state checkboxes, persistence |
@@ -70,6 +72,7 @@ diverge from what the library applies:
 | [THEME.md](THEME.md) | `MapTheme` — what you **see**: colours, sizes, rhythm |
 | [LABELS.md](LABELS.md) | `MapLabels` — every **string** and the formatting rules |
 | [PROPS.md](PROPS.md) | React component props |
+| [API.md](API.md) | every export, with its exact TypeScript declaration (generated) |
 
 ### Where to start
 
@@ -163,7 +166,13 @@ ion, through its **separate entry**:
 ```tsx
 import { cesiumIon } from '@pasquelin/map3d/cesium-ion'
 
-<Map tileset3d={cesiumIon({ token: import.meta.env.VITE_CESIUM_ION_TOKEN })} center={{ lat: 48.8566, lng: 2.3522 }} zoom={13} />
+<Map
+  tileset3d={cesiumIon({ token: import.meta.env.VITE_CESIUM_ION_TOKEN })}
+  config={{ providers: { tiles3d: { provider: 'external' } } }}
+  mapMode="3d"
+  center={{ lat: 48.8566, lng: 2.3522 }}
+  zoom={16}
+/>
 ```
 
 The core imports nothing from Cesium: an application that does not import that entry bundles

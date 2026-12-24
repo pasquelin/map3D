@@ -51,7 +51,7 @@ export const CSS_MARKERS = `/* Sprite d'ancre — PARTAGÉ par le marker et le c
 @keyframes m3d-menu-in{from{opacity:0;transform:translateX(-8px) scale(.96)}}
 
 .m3d-measure-label{position:absolute;left:0;top:0;background:var(--m3d-panel);
-  color:var(--m3d-text);border:1px solid var(--m3d-border);backdrop-filter:blur(12px);
+  color:var(--m3d-text);border:1px solid var(--m3d-border);backdrop-filter:var(--m3d-surface-filter);
   font-size:var(--m3d-size-xs);font-weight:var(--m3d-weight-semibold);font-variant-numeric:tabular-nums;padding:3px 9px;
   border-radius:var(--m3d-radius-pill);white-space:nowrap;box-shadow:var(--m3d-shadow-sm);
   pointer-events:none}
@@ -59,7 +59,7 @@ export const CSS_MARKERS = `/* Sprite d'ancre — PARTAGÉ par le marker et le c
 /* Étiquette d'un lien de relation : même gabarit que le label de la règle — un
    chiffre posé sur la carte doit se lire pareil quelle que soit sa provenance. */
 .m3d-link-label{position:absolute;left:0;top:0;background:var(--m3d-panel);
-  color:var(--m3d-text);border:1px solid var(--m3d-border);backdrop-filter:blur(12px);
+  color:var(--m3d-text);border:1px solid var(--m3d-border);backdrop-filter:var(--m3d-surface-filter);
   font-size:var(--m3d-size-xs);font-weight:var(--m3d-weight-semibold);font-variant-numeric:tabular-nums;padding:3px 9px;
   border-radius:var(--m3d-radius-pill);white-space:nowrap;box-shadow:var(--m3d-shadow-sm);
   display:flex;align-items:center;

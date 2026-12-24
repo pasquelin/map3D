@@ -102,7 +102,7 @@ const off = engine.on('viewport', (view) => refetch(view.bounds))
 | `viewport` | `MapView` | après stabilisation |
 | `click` | `{ latLng, originalEvent }` | clic sur la carte |
 | `dragmode` | `'pan' \| 'rotate'` | changement de mode |
-| `basemap` | `{ mode, traffic, canPlan, can3d, trafficAvailable, canPickBuildings }` | changement de fond **ou de capacités** |
+| `basemap` | `{ mode, traffic, canPlan, can3d, trafficAvailable, canPickBuildings, credits }` | changement de fond **ou de capacités** |
 | `pedestrian` | `PedestrianState` | entrée/sortie du mode piéton, immersion, disponibilité, rotation perceptible — cf. `usePedestrian` ([HOOKS.md](HOOKS.md)) |
 | `buildingpickmode` | `boolean` | l'outil « sélectionner un bâtiment » vient d'être armé ou quitté |
 | `buildingclick` | `{ hit: { ref, info }, originalEvent }` | un bâtiment du volume interne a été cliqué, l'outil actif — cf. [BUILDINGS.md](BUILDINGS.md) |
@@ -123,10 +123,11 @@ le bouton trafic là où il n'aurait rien à allumer.
 |---|---|
 | `mode` | `'plan'` (carte plate) ou `'3d'` (volume) |
 | `traffic` | calque trafic allumé |
-| `canPlan` | une carte plate est servable : clé Google en `external`, `origin` en `internal`. Sans elle, le groupe de boutons du fond n'a rien à proposer |
+| `canPlan` | une carte plate est servable : clé Google en `external`, votre `origin` ou le service public en `internal`. Sans elle, le groupe de boutons du fond n'a rien à proposer |
 | `can3d` | du volume est servable : tileset photoréaliste en `external`, relief/bâtiments en `internal`. **Informatif** — ne masque aucun bouton |
 | `trafficAvailable` | trafic proposable : fond 2D présent, hors mode 3D, servi par Google — ou fond interne pouvant l'**emprunter** (clé Google + `providers.tiles.trafficViaExternal`) |
 | `canPickBuildings` | un bâtiment est **désignable** : volume interne (emprises MVT extrudées, chacune avec son identité) — le photoréaliste externe, maillage fusionné, est hors de portée par nature |
+| `credits` | mentions légales (`{ label, url }`) dues par les tuiles **à l'écran** ; la carte les affiche en bas à droite, vide sous Google |
 
 `engine.supportsBasemap2d` reste disponible : c'est l'alias historique de `canPlan`.
 `setMapMode('plan')` sans `canPlan`, comme `setTrafficVisible(true)` sans
@@ -436,6 +437,7 @@ CSS ne casse rien.
 | `MapMath` | `altitudeForZoom`, `zoomForAltitude`, `clamp`, `metersPerPixelAt`, easings… |
 | `CAMERA_FOV`, `TILE_SIZE` | constantes à source unique |
 | `fetchWithPolicy(url, init, policy)` / `HttpError` | timeout, réessais, backoff exponentiel **jitteré** |
+| `fetchJsonWithPolicy<T>(url, init, policy)` | idem, et lit le corps JSON sous le même timeout. À préférer pour du JSON : `fetchWithPolicy` rend la main dès les en-têtes |
 | `setGeometryWarner(fn \| null)` | rediriger (ou couper) les avertissements de géométrie |
 | `injectStyles()`, `themeToVars()`, `configToVars()`, `tilesFilterCss()` | feuille de styles et variables CSS |
 | `svgToDataUri(svg)` | SVG → data-URI, idempotent |

@@ -6,7 +6,9 @@ The 2D basemap comes either from **your own tile server** (`internal`, the defau
 from **Google Map Tiles** (`external`). The choice is a setting: nothing to rewire,
 nothing to remount.
 
-⚠️ The default origin points at the project's own server: **replace it with yours**.
+By default, without a server, the map uses the public services OpenStreetMap (basemap) and OpenFreeMap
+(buildings), and displays their credits. Give your `origin` to use **your** server instead: nothing is
+sent to the public services any more.
 
 ```tsx
 <Map
@@ -130,8 +132,8 @@ const [provider, setProvider] = useState<TileProvider>('external')
 ;<Map config={{ providers: { internal: { origin: TILE_ORIGIN }, tiles: { provider } } }} />
 ```
 
-If the chosen provider has nothing to serve — `external` without a key, `internal` without
-an `origin` — **no 2D basemap is offered** rather than one that would fail on every tile.
+If the chosen provider has nothing to serve — `external` without a key, `internal` with
+neither `origin` nor public service (`providers.public.tiles.url` empty) — **no 2D basemap is offered** rather than one that would fail on every tile.
 The map falls back to `'3d'` mode, and the matching buttons disappear (§ 4).
 
 ## 4. What the UI offers (capabilities)
@@ -157,7 +159,7 @@ const { canPlan, can3d, trafficAvailable } = engine.getBasemap()
 Three rules behind that table:
 
 - **Each button depends on ITS own destination**, not on the other one. `2D` requires a
-  servable flat basemap (`canPlan`: Google key, or `origin`), `3D` requires servable volume
+  servable flat basemap (`canPlan`: Google key, `origin`, or public service), `3D` requires servable volume
   (`can3d`: a photorealistic tileset in `external`, terrain or buildings in `internal`).
   The two axes being independent, one can be offered without the other.
 - **The engine applies the same rule as the toolbar**: `setMapMode` towards a mode with

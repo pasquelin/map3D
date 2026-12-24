@@ -131,3 +131,54 @@ describe('RelationEngine.clear', () => {
     expect(engine.snapshots).toEqual([])
   })
 })
+
+describe('RelationEngine — réouverture pendant un itinéraire en vol', () => {
+  /** Provider dont l'itinéraire ne répond qu'à la demande du test. */
+  const slowRoute = () => {
+    const calls: { resolve: (r: ProviderRoute[]) => void; signal?: AbortSignal }[] = []
+    const provider: RoutingProvider = {
+      ...matrixProvider({ a: 300, b: 100, c: 900 }),
+      route: (_from, _to, _mode, signal) => new Promise((resolve) => calls.push({ resolve, signal })),
+    }
+    return { provider, calls }
+  }
+  const route: ProviderRoute = { distanceMeters: 1, durationSeconds: 1, path: [source, a] }
+  const traced = (engine: RelationEngine) => engine.snapshotFor(source.id)!
+
+  it('pose l’itinéraire sur le lien COURANT, pas sur celui d’avant la réouverture', async () => {
+    const { provider, calls } = slowRoute()
+    const engine = new RelationEngine(provider)
+    await engine.open(source, rule(), candidates)
+    const id = traced(engine).links[0]!.id
+    const p = engine.trace(id)
+    await engine.open(source, rule(), candidates)
+    calls[0]!.resolve([route])
+    await p
+    expect(traced(engine).tracedLinkId).toBe(id)
+    expect(traced(engine).links.find((l) => l.id === id)!.route).toEqual(route)
+  })
+
+  it('un résultat d’un autre mode ou d’une autre position ne marque pas le lien : il est redemandé', async () => {
+    const { provider, calls } = slowRoute()
+    const engine = new RelationEngine(provider)
+    await engine.open(source, rule(), candidates)
+    const id = traced(engine).links.find((l) => l.to.id === 'a')!.id
+    const p = engine.trace(id)
+    await engine.open({ ...source, lat: 0.001 }, rule({ mode: 'WALK' }), candidates)
+    calls[0]!.resolve([])
+    await vi.waitFor(() => expect(calls).toHaveLength(2))
+    expect(traced(engine).links.find((l) => l.id === id)!.status).not.toBe('unavailable')
+    calls[1]!.resolve([route])
+    await p
+    expect(traced(engine).tracedLinkId).toBe(id)
+  })
+
+  it('annule l’itinéraire d’une cible écartée par la réouverture', async () => {
+    const { provider, calls } = slowRoute()
+    const engine = new RelationEngine(provider)
+    await engine.open(source, rule(), candidates)
+    void engine.trace(traced(engine).links.find((l) => l.to.id === 'a')!.id)
+    await engine.open(source, rule(), [b, c])
+    expect(calls[0]!.signal!.aborted).toBe(true)
+  })
+})

@@ -148,7 +148,7 @@ type TemplateProvider = {
 ```
 
 `createHttpTemplateProvider` ships a default REST implementation (`GET baseUrl`,
-`POST baseUrl`, `PATCH baseUrl/:id`, `DELETE baseUrl/:id`) over `fetchWithPolicy`
+`POST baseUrl`, `PATCH baseUrl/:id`, `DELETE baseUrl/:id`) over `fetchJsonWithPolicy`
 (timeout + bounded retries).
 
 `origin:'api'` templates may be marked `readOnly` (published by another user): they

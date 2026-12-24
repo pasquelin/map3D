@@ -56,7 +56,7 @@ One command has to be green before you push. CI replays exactly this on every PR
 pnpm validate
 ```
 
-It runs, in order: `site:check` · `labels:doc:check` · `llms:check` · `licences:check` ·
+It runs, in order: `site:check` · `labels:doc:check` · `api:doc:check` · `llms:check` · `licences:check` ·
 `typecheck` · `typecheck:example` · `lint` · `format:check` · `test`.
 
 Useful pieces on their own:
@@ -68,6 +68,7 @@ Useful pieces on their own:
 | `pnpm exec vitest run src/core/fetchPolicy.test.ts` | a single test file |
 | `pnpm lint` / `pnpm format` | ESLint / Prettier |
 | `pnpm llms` | regenerates `llms-full.txt` from `docs/en/` |
+| `pnpm api:doc` | regenerates `API.md` (FR + EN) from the public exports |
 | `pnpm labels:doc` | regenerates the generated label tables in `LABELS.md` |
 
 ## 5. House rules

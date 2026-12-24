@@ -6,6 +6,50 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+### Modifié
+
+- **⚠️ Fond de carte par défaut** : `providers.internal.origin` est vide. Sans serveur, la carte utilise
+  OpenStreetMap (fond) et OpenFreeMap (bâtiments). L'ancien défaut n'acceptait que les sites du projet : la carte
+  des autres restait vide une fois en ligne. Un hôte qui comptait sur `map.gosecure.site` doit le nommer.
+- **Barres et panneaux opaques par défaut** : le verre dépoli les faisait changer de teinte à chaque
+  image quand la carte bougeait. Pour le retrouver : `surfaces: { blur: 20 }` dans le thème.
+- **Changement de source 3D ou de clé Google** : tout ce que `<Map>` contient se remonte avec le moteur,
+  enfants de l'hôte compris.
+
+### Ajouté
+
+- **Mentions des tuiles** affichées en bas à droite ; `providers.internal.attribution` pour les vôtres,
+  `getBasemap().credits` pour les lire.
+- `fetchJsonWithPolicy` : `fetchWithPolicy`, avec la lecture du corps sous le même délai.
+- `useTemplates().failed` et le libellé `templates.error` : un échec réseau s'affiche dans le panneau.
+- **Guides** : [démarrage](docs/fr/GETTING_STARTED.md) (Vite, Next.js, Electron, mise en ligne) et
+  [dépannage](docs/fr/TROUBLESHOOTING.md), en français et en anglais.
+- **[Référence de l'API](docs/fr/API.md)** : tous les exports avec leur déclaration, générée depuis le code et
+  contrôlée par `pnpm validate`.
+- **Paquet npm** : mots-clés, description en anglais.
+- **Démo** : une liste « source des tuiles » pour passer d'OpenStreetMap à un serveur privé ou à Google.
+
+### Corrigé
+
+- **Scintillement des barres** de gauche et de droite pendant les mouvements de carte. La barre d'outils ne
+  clignote plus non plus au seuil `toolbar.minZoom`.
+- **Mémoire** : la carte rend son contexte WebGL au démontage, et ses textures avant lui. Un moteur remplacé
+  n'est plus retenu, ni par la loupe ni par les abonnements de `<Map>`. Une sélection dense libère ses contours quand elle se vide.
+- **Rendu à la demande** : une relation hors écran ou un calque masqué ne tiennent plus la carte éveillée.
+- **Source 3D remplacée** : tracés, zones et grille restent affichés.
+- **Catalogue** : la sélection d'un plugin inscrit après la carte est restaurée ; un démontage pendant le
+  chargement ne l'efface plus ; un élément retiré ne revient plus.
+- **Relations** : un itinéraire demandé juste avant une réouverture s'affiche ; celui d'une cible écartée est annulé.
+- **Plugins** : les réglages d'un plugin retiré puis remis sont conservés.
+- **Gestes** : plus de fantôme après un geste interrompu ou un second doigt ; la fiche d'un marker ne s'ouvre
+  plus après un long déplacement.
+- **Confirmation** : Entrée sur « Annuler » annule.
+- **Dessin** : une forme créée juste avant le démontage atteint `onChange` ; l'ordre d'empilement survit à une
+  reconstruction.
+- **Documentation** : l'exemple de 3D photoréaliste du README n'affichait rien de photoréaliste, faute de
+  `providers.tiles3d.provider: 'external'`.
+- **Réseau** : un corps de réponse qui n'arrive jamais est abandonné au délai prévu.
+
 ## [0.10.1] — 2026-12-21
 
 ### Corrigé

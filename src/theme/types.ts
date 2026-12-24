@@ -58,7 +58,7 @@ export type MapTheme = {
       default: string
     }
     ui: {
-      /** Fond des panneaux et barres (translucide). */
+      /** Fond des panneaux et barres. Sa transparence ne sert qu'avec `surfaces.blur` ; sinon il est rendu opaque. */
       panel: string
       /** Texte principal. */
       text: string
@@ -135,6 +135,18 @@ export type MapTheme = {
      *  alternance qui rend la sélection lisible sur n'importe quel fond de carte
      *  (satellite, eau, neige). Optionnel : repli CSS blanc/noir. */
     marquee?: { fill: string; stroke: string; under: string }
+  }
+  /**
+   * Matière des barres, panneaux et étiquettes. Optionnel : un thème écrit avant cet ajout
+   * reste valide et prend le défaut.
+   */
+  surfaces?: {
+    /**
+     * Verre dépoli : rayon du flou (px) de la carte vue à travers la surface. À `0`, la
+     * surface est opaque. Au-delà, sa teinte suit la carte : les barres scintillent quand la
+     * carte bouge, et le navigateur recalcule le flou à chaque image.
+     */
+    blur: number
   }
   /** Ombres portées, de la plus discrète à la plus marquée. */
   shadows: {
