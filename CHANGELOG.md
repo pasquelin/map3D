@@ -6,6 +6,14 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+## [0.11.1] — 2026-12-24
+
+### Corrigé
+
+- **Annulation et synchronisation** : Ctrl+Z n'annule plus une mutation `{ silent: true }`. Après un chargement
+  depuis le serveur, il faisait disparaître les formes reçues et demandait à l'hôte de les supprimer.
+- **Mémoire de l'historique** : chaque étape ne garde plus qu'une copie du dessin, au lieu de deux.
+
 ## [0.11.0] — 2026-12-24
 
 ### Modifié
