@@ -6,6 +6,11 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+### Corrigé
+
+- **Réglage numérique d'un plugin** : un champ vidé ne transmet plus `NaN`, une saisie hors bornes est ramenée à
+  `min`/`max` à la sortie du champ, et un lecteur d'écran annonce le nom du réglage.
+
 ## [0.11.1] — 2026-12-24
 
 ### Corrigé
