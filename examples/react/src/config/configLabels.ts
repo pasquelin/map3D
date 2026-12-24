@@ -19,6 +19,9 @@
 export const FOLDER_LABELS: Readonly<Record<string, string>> = {
   providers: 'Fournisseurs tiers',
   'providers.internal': 'Serveur interne',
+  'providers.public': 'Services publics (sans serveur)',
+  'providers.public.tiles': 'Fond public',
+  'providers.public.buildings': 'Bâtiments publics',
   'providers.tiles': 'Tuiles 2D',
   'providers.routing': 'Itinéraires',
   'providers.routing.cache': 'Cache',
@@ -118,7 +121,13 @@ export const FOLDER_LABELS: Readonly<Record<string, string>> = {
  *  (couverture vérifiée par `configLabels.test.ts`, pas un compte figé). */
 export const CONFIG_LABELS: Readonly<Record<string, string>> = {
   // ── providers.tiles ────────────────────────────────────────────────────────
-  'providers.internal.origin': 'origine du serveur',
+  'providers.internal.origin': 'serveur de tuiles',
+  'providers.internal.attribution': 'mentions de vos tuiles',
+  'providers.public.tiles.url': 'gabarit du fond',
+  'providers.public.tiles.maxZoom': 'dernier niveau servi',
+  'providers.public.tiles.attribution': 'mentions du fond',
+  'providers.public.buildings.url': 'gabarit des bâtiments',
+  'providers.public.buildings.attribution': 'mentions des bâtiments',
   'providers.internal.elevationEpsilon': 'seuil de reconstruction (m)',
   'providers.tiles.provider': 'fournisseur de tuiles',
   'providers.tiles.internalTileUrl': 'gabarit d’URL interne',

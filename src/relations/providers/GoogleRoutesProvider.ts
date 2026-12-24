@@ -67,7 +67,7 @@ async function post(
   /** En-têtes de `providers.routing.headers` — prioritaires (cas du proxy serveur). */
   extraHeaders?: Readonly<Record<string, string>>,
 ): Promise<unknown> {
-  const res = await googleFetch({
+  return googleFetch({
     url,
     apiKey,
     fields,
@@ -77,7 +77,6 @@ async function post(
     extraHeaders,
     label: `Google Routes ${url.split(':').pop()}`,
   })
-  return res.json()
 }
 
 export type GoogleRoutesOptions = {

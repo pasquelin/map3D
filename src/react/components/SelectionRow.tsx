@@ -1,13 +1,9 @@
-import { mdiClose, mdiCrosshairsGps, mdiDotsHorizontal, mdiEyeOffOutline } from '@mdi/js'
-import { type ReactNode, useCallback, useId, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { useMapContext } from '../context'
-import { ContextMenu, type MenuItem } from './ContextMenu'
+import { mdiClose, mdiCrosshairsGps, mdiEyeOffOutline } from '@mdi/js'
+import { type ReactNode, useId } from 'react'
+import { type MenuItem } from './ContextMenu'
 import { MapTooltip } from './MapTooltip'
-import { useMergedRefs, useNudgeInside } from './panelFit'
-import { rowMenuPosition } from './rowMenuPosition'
+import { useRowMenu } from './RowMenu'
 import { UiIcon } from './UiIcon'
-import { useDismiss } from './useDismiss'
 
 /**
  * Item de menu « Cibler » — l'action de tête, IDENTIQUE sur toutes les lignes (marker,
@@ -60,37 +56,18 @@ export type SelectionRowModel = {
 
 /**
  * Liste de lignes sélectionnables **partagée** (panneau de sélection + loupe).
- * Porte la mécanique commune du menu « … » : UN seul menu ouvert à la fois, rendu
- * en PORTAL dans `.m3d-root` (jamais rogné par le scroll de la liste), rabattu dans
- * le conteneur (`useNudgeInside`) et fermé au clic extérieur / molette / Échap.
+ * Le menu « … » vient de `useRowMenu`, partagé avec la recherche.
  *
  * N'ajoute AUCUNE sémantique métier : les appelants (`MarkerList`, `SelectionBadges`)
  * construisent les `rows` et leurs menus. C'est le point de vérité UNIQUE du rendu
  * d'une ligne — d'où l'absence de tout markup de ligne ailleurs.
  */
 export function SelectionList({ rows }: { rows: readonly SelectionRowModel[] }) {
-  const { overlay, theme } = useMapContext()
-  const root = overlay.parentElement
   // Une instance d'infobulle PAR liste (id unique), montée seulement s'il y a une ligne
   // masquée à expliquer. `react-tooltip` apparie ses ancres par cet id — cf. `MapTooltip`.
   const hiddenTipId = useId()
   const anyHidden = rows.some((r) => r.hidden)
-  const [menu, setMenu] = useState<{ key: string | number; left: number; top: number } | null>(null)
-  const closeMenu = useCallback(() => setMenu(null), [])
-  // Le nœud du menu sert à DEUX choses : le rabattre dans le conteneur (nudge) et
-  // décider si un clic tombe dedans (dismiss). D'où les deux refs fusionnées.
-  const menuRef = useRef<HTMLDivElement | null>(null)
-  const [, setNudge] = useNudgeInside()
-  const setMenuEl = useMergedRefs(setNudge, (el) => {
-    menuRef.current = el as HTMLDivElement | null
-  })
-  useDismiss(menuRef, menu !== null, closeMenu, { wheel: true, captureEscape: true })
-
-  // Ouvert sous le bouton ; `useNudgeInside` le rabat DANS le conteneur après rendu,
-  // sur sa hauteur RÉELLE mesurée — pas sur une estimation calée sur le CSS des items.
-  const openMenu = (key: string | number, btn: HTMLElement) => {
-    if (root) setMenu({ key, ...rowMenuPosition(root, btn, theme) })
-  }
+  const menu = useRowMenu()
 
   return (
     <div className="m3d-mllist">
@@ -125,22 +102,7 @@ export function SelectionList({ rows }: { rows: readonly SelectionRowModel[] }) 
                 <UiIcon path={mdiEyeOffOutline} />
               </span>
             )}
-            {openItems && (
-              <button
-                type="button"
-                className="m3d-mlact"
-                aria-haspopup="menu"
-                aria-label={row.menuLabel}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  if (menu?.key === row.key) closeMenu()
-                  else openMenu(row.key, e.currentTarget)
-                }}
-              >
-                <UiIcon path={mdiDotsHorizontal} />
-              </button>
-            )}
+            {openItems && menu.button(row.key, row.menuLabel)}
             {row.onDeselect && (
               <button
                 type="button"
@@ -155,19 +117,7 @@ export function SelectionList({ rows }: { rows: readonly SelectionRowModel[] }) 
                 <UiIcon path={mdiClose} />
               </button>
             )}
-            {openItems &&
-              menu?.key === row.key &&
-              root &&
-              createPortal(
-                <ContextMenu
-                  items={openItems}
-                  onClose={closeMenu}
-                  className="m3d-mlmenu"
-                  style={{ left: menu.left, top: menu.top }}
-                  panelRef={setMenuEl}
-                />,
-                root,
-              )}
+            {openItems && menu.panel(row.key, () => openItems)}
           </div>
         )
       })}

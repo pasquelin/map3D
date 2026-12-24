@@ -92,3 +92,23 @@ describe('PluginRegistry', () => {
     unsub()
   })
 })
+
+describe('PluginRegistry — réglages d’un plugin absent', () => {
+  it('sans réglage de l’utilisateur, une réinscription prend ses nouvelles valeurs initiales', () => {
+    const r = new PluginRegistry(null)
+    r.register(demo(), { enabled: true, config: { max: 5 } })
+    r.unregister('demo')
+    r.register(demo(), { enabled: false, config: { max: 20 } })
+    expect(r.isEnabled('demo')).toBe(false)
+    expect(r.getConfig('demo')).toEqual({ max: 20, live: true })
+  })
+
+  it('rend ses réglages à un plugin retiré puis remis', () => {
+    const r = new PluginRegistry(null)
+    r.register(demo())
+    r.setConfig('demo', { max: 10 })
+    r.unregister('demo')
+    r.register(demo())
+    expect(r.getConfig('demo')).toEqual({ max: 10, live: true })
+  })
+})

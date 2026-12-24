@@ -2217,6 +2217,7 @@ export class DrawLayer implements Layer {
    * aux mutations (flush), au changement de sélection et à la bascule drapage.
    */
   private restack(): void {
+    this.stackDirty = false
     for (let i = 0; i < this.drawings.length; i++) {
       const d = this.drawings[i]!
       const g = this.meshes.get(d.id)
@@ -2228,8 +2229,13 @@ export class DrawLayer implements Layer {
     }
   }
 
+  /** Une géométrie neuve porte l'ordre de base : son rang et son bond de sélection sont à reposer. */
+  private stackDirty = false
+
   private rebuildOne(d: Drawing, preview: boolean): void {
     this.removeMeshes(d.id)
+    // La forme en cours de tracé n'est pas dans la pile : rien à réordonner pour elle.
+    if (!preview) this.stackDirty = true
     const height = this.heightFor(d)
     if (!this.projection.isReady() || d.points.length < 1) return
     const frame = new EnuFrame(this.projection, d.points[0]!, height)
@@ -2511,6 +2517,7 @@ export class DrawLayer implements Layer {
       this.groupEpochSeen = gEpoch
       this.refreshBases()
     }
+    if (this.stackDirty) this.restack()
   }
 
   /**
@@ -2701,12 +2708,14 @@ export class DrawLayer implements Layer {
     if (!this.pendingEmit) return
     this.pendingEmit = false
     // Une mutation (ajout/suppression/édition) a pu changer l'ordre de création ou la
-    // géométrie : réaligne l'empilement des formes en une passe (pose de `renderOrder`).
-    this.restack()
+    // géométrie : la passe d'empilement en fin d'`update` réaligne tout.
+    this.stackDirty = true
     this.onChange?.(this.toGeoJSON())
   }
 
   dispose(): void {
+    // Une forme créée dans la frame du démontage n'atteignait jamais `onChange`.
+    this.flushEmit()
     // Efface les anneaux de sélection des markers (les nœuds DOM leur survivent)
     // puis débranche le registre (consumer + abonnement prune).
     this.externalSelectables?.apply(new Set())

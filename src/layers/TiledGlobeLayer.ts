@@ -143,6 +143,11 @@ export class TiledGlobeLayer {
     return this.cache.busy
   }
 
+  /** Le moteur cesse d'alimenter ce calque — cf. `TileQueue.abandonPending`. */
+  abandonPending(): void {
+    this.cache.abandonPending()
+  }
+
   /**
    * Montre ou retire le fond tuilé.
    *
@@ -492,6 +497,8 @@ export class TiledGlobeLayer {
     const source = this.source
     if (!source) throw new Error('fournisseur de tuiles non configuré')
     await source.ensureSession(this.traffic) // mémoïsé/coalescé
+    // Abandonnée pendant l'attente de session : un signal déjà coupé n'émet plus `abort`.
+    signal.throwIfAborted()
     const img = await loadImage(source.tileUrl(t.z, t.x, t.y), signal)
     if (!img) throw new Error('tuile raster indisponible')
     return img

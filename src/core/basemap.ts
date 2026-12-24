@@ -10,7 +10,7 @@
 // sont réunies ici, en une fonction pure : dispersées dans les composants, elles
 // divergeaient — un bouton restait affiché sans rien derrière.
 
-import type { TileProvider } from '../config/types'
+import type { TileCredit, TileProvider } from '../config/types'
 
 /**
  * Type de carte, commun aux deux fournisseurs :
@@ -50,6 +50,8 @@ export type BasemapState = {
    * où il n'y a aucun bâtiment à distinguer d'un autre.
    */
   canPickBuildings: boolean
+  /** Mentions légales dues par ce qui est À L'ÉCRAN. */
+  credits: readonly TileCredit[]
 }
 
 /** Ce que le moteur sait de ses sources, au moment où il publie ses capacités. */
@@ -76,6 +78,8 @@ export type BasemapSupport = {
   hasRelief: boolean
   /** Les bâtiments internes sont activés ET servables. */
   hasBuildings: boolean
+  /** Mentions dues par le fond plat, et par le volume interne. */
+  credits: { plan: readonly TileCredit[]; volume: readonly TileCredit[] }
 }
 
 /**
@@ -109,7 +113,13 @@ export function deriveBasemapCapabilities(mode: MapMode, support: BasemapSupport
     can3d,
     trafficAvailable,
     canPickBuildings,
+    credits: mode === '3d' ? support.credits.volume : support.credits.plan,
   }
+}
+
+/** Par contenu : un tableau vide recréé ne doit pas réveiller l'interface. */
+export function sameCredits(a: readonly TileCredit[], b: readonly TileCredit[]): boolean {
+  return a === b || (a.length === b.length && a.every((c, i) => c.label === b[i]!.label && c.url === b[i]!.url))
 }
 
 /**

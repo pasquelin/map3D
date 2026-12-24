@@ -81,6 +81,8 @@ export function DragOverlay() {
     const onUp = () => {
       if (engine.drag.active) engine.drag.end()
     }
+    // Geste volé par le navigateur : aucun `pointerup` ne viendra, le fantôme resterait.
+    const onCancel = () => engine.drag.cancel()
     // Pas de garde « carte active » (cf. `activeMap.ts`) : un drag appartient à UN
     // registre, `engine.drag.active` suffit à ne toucher que la carte concernée.
     const onKey = (e: KeyboardEvent) => {
@@ -88,10 +90,12 @@ export function DragOverlay() {
     }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
       window.removeEventListener('keydown', onKey)
     }
   }, [engine])

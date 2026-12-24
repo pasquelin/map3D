@@ -13,7 +13,7 @@
 import type { NavigateShortcuts } from '../config/types'
 
 /**
- * Vrai si l'événement vient d'un champ de saisie (input, textarea, contenteditable) :
+ * Vrai si l'événement vient d'un champ de saisie (input, textarea, select, contenteditable) :
  * aucun raccourci ne doit jamais voler la frappe.
  *
  * Vit ici, dans le cœur, et non dans la couche React : le moteur en a besoin sans
@@ -21,7 +21,7 @@ import type { NavigateShortcuts } from '../config/types'
  */
 export function inTextInput(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null
-  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
+  return !!t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName ?? '') || t.isContentEditable)
 }
 
 /**

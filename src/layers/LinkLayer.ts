@@ -11,6 +11,7 @@ import {
 import { boundsOfLatLngs } from '../core/bounds'
 import type { FrameContext } from '../core/Layer'
 import type { Projection } from '../core/Projection'
+import { samePoint } from '../relations/core/geo'
 import type { Bounds, LatLng } from '../shared'
 import { type Drape, DrapedLayer } from './DrapedLayer'
 
@@ -205,7 +206,7 @@ export class LinkLayer extends DrapedLayer<LinkVisual, LinkDrape> {
      * déjà traités.
      */
     const dead: number[] = []
-    let added = false
+    let unsettled = false
     for (const visual of next) {
       const i = byId.get(visual.id) ?? -1
       if (i < 0) {
@@ -213,11 +214,19 @@ export class LinkLayer extends DrapedLayer<LinkVisual, LinkDrape> {
         if (!d) continue
         this.drapes.push(d)
         this.group.add(d.enu)
-        added = true
+        unsettled = true
         continue
       }
       const drape = this.drapes[i]!
       if (LinkLayer.geometryChanged(drape.item, visual)) {
+        const anchor = this.anchorOf(visual)
+        if (!samePoint(this.anchorOf(drape.item), anchor)) {
+          // Ce seul lien est rééchantillonné : rouvrir la fenêtre de toute la couche à chaque
+          // position d'une source mobile tiendrait la carte éveillée.
+          const height = this.projection.resolveAnchorHeight(anchor)
+          if (height === null) unsettled = true
+          else drape.height = height
+        }
         drape.item = visual
         if (!this.rebuildDrape(i)) dead.push(i)
         continue
@@ -233,10 +242,10 @@ export class LinkLayer extends DrapedLayer<LinkVisual, LinkDrape> {
       this.syncLabel(drape)
     }
     for (const i of dead.sort((a, b) => b - a)) this.removeDrape(i)
-    // Uniquement sur AJOUT : un rebuild garde l'ancre, donc sa hauteur de drapage.
+    // Uniquement sur AJOUT, ou ancre déplacée vers un sol pas encore chargé.
     // Rouvrir la fenêtre à chaque rebuild ferait tourner les raycasts de `DrapeSync`
     // en permanence, alors qu'elle est conçue pour un coût nul carte immobile.
-    if (added) this.invalidateDrapes()
+    if (unsettled) this.invalidateDrapes()
   }
 
   /**
@@ -394,12 +403,17 @@ export class LinkLayer extends DrapedLayer<LinkVisual, LinkDrape> {
     return drape
   }
 
+  private readonly frustum = new THREE.Frustum()
+  private readonly viewProjection = new THREE.Matrix4()
+
   /**
    * Fait défiler les pointillés. Un simple décalage d'uniforme : aucune géométrie
    * n'est touchée, et les traits pleins ne coûtent rien du tout.
    */
   protected onUpdate(ctx: FrameContext): void {
     let marching = false
+    this.viewProjection.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse)
+    this.frustum.setFromProjectionMatrix(this.viewProjection)
     for (const d of this.drapes) {
       if (!d.dash) continue
       const { dash, gap, offset, count } = d.dash.material.dash
@@ -408,14 +422,25 @@ export class LinkLayer extends DrapedLayer<LinkVisual, LinkDrape> {
       // le trait d'une couleur à l'autre à chaque tour.
       const cycle = (dash.value + gap.value) * count.value
       if (!(cycle > 0)) continue
-      marching = true
+      if (!marching) marching = this.linkInView(d)
       // Remis dans le cycle à chaque tour : un décalage qui croît sans fin finit par
       // perdre sa précision en float 32 bits côté GPU, et le motif se met à saccader.
       offset.value = (offset.value + d.dash.speed * ctx.dt) % cycle
     }
     // Tirets qui défilent = image qui change, carte immobile comprise. Signalé une fois
-    // pour la couche : le drapeau est global, le poser par lien ne l'est pas plus.
+    // pour la couche, et seulement si un lien pointillé est à l'écran : une relation laissée
+    // ouverte ailleurs empêchait sinon le rendu à la demande de dormir.
     if (marching) ctx.invalidate()
+  }
+
+  /**
+   * Un trait de ce lien peut-il être dans le cadre ? Par sphère englobante, calculée une fois par
+   * géométrie : ce test tourne à chaque tick, même quand rien n'est rendu, et un lien porte
+   * jusqu'à `performance.relations.maxSteps` sommets.
+   */
+  private linkInView(d: LinkDrape): boolean {
+    d.enu.updateWorldMatrix(true, true)
+    return d.enu.children.some((o) => this.frustum.intersectsObject(o))
   }
 
   /** Crée, met à jour ou retire l'étiquette d'un lien selon son `label` courant. */

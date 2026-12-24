@@ -35,6 +35,7 @@ import type { DrawTool, EraseMode } from '../layers/DrawLayer'
 import type { SelectMode } from '../layers/draw/SelectionManager'
 import type { MenuItem } from './components/ContextMenu'
 import { CameraReadout } from './components/CameraReadout'
+import { Attribution } from './components/Attribution'
 import { WatermarkLink } from './components/WatermarkLink'
 import { GraticuleLayer } from './components/GraticuleLayer'
 import { LensLayer, type LensOptions } from './components/LensLayer'
@@ -84,14 +85,9 @@ function ApiBridge({ target }: { target: MutableRefObject<BridgedApis> }) {
 }
 
 /**
- * Couches de markers et de formes. Monté sous `<RelationLayer>` quand il y en a un,
- * ce qui lui donne accès à l'API des relations pour la passer aux menus.
- *
- * `useContext` directement et non `useRelations()` : ce dernier lève hors d'un
- * `<RelationLayer>`, alors qu'ici son absence est le cas le plus courant.
+ * Couches de markers et de formes, montées sous `<RelationLayer>` quand il y en a un.
  */
 function DataLayers({ specs, markerMenu }: { specs: LayerSpec[]; markerMenu?: MarkerMenu }) {
-  const relations = useContext(RelationContext)
   return (
     <>
       {specs.map((spec, i) => {
@@ -103,7 +99,7 @@ function DataLayers({ specs, markerMenu }: { specs: LayerSpec[]; markerMenu?: Ma
         // Le menu de la couche l'emporte sur le menu commun : une carte peut avoir
         // une couche à part (formes de service, points techniques) sans renoncer au
         // menu partagé pour les autres.
-        return <MarkersFromSpec key={key} spec={s} menu={s.menu ?? markerMenu} relations={relations} />
+        return <MarkersFromSpec key={key} spec={s} menu={s.menu ?? markerMenu} />
       })}
     </>
   )
@@ -121,8 +117,11 @@ type MarkerMenu = (p: MarkerData<unknown>, relations: RelationApi | null) => Men
 
 /**
  * Lie un menu commun au contexte de relations. Appelé sous `<RelationsHost>`, donc
- * après le provider — c'est ce qui donne aux DEUX listings les entrées de relations,
- * exactement comme `MarkersFromSpec` les donne au menu d'un marker.
+ * après le provider — c'est ce qui donne les entrées de relations (« Distance autour › »)
+ * aux menus des markers comme à ceux des deux listings.
+ *
+ * `useContext` directement et non `useRelations()` : ce dernier lève hors d'un
+ * `<RelationLayer>`, alors qu'ici son absence est le cas le plus courant.
  */
 function useMenuWithRelations(menu: MarkerMenu | undefined): ((m: MarkerData<unknown>) => MenuItem[]) | undefined {
   const relations = useContext(RelationContext)
@@ -159,26 +158,12 @@ export function LensHost<T>({
  * de `<Map>` (une frappe clavier ailleurs dans l'app suffit) reconstruisait les N
  * portails. L'API déclarative rendait un `menu` stable impossible côté appelant.
  */
-function MarkersFromSpec({
-  spec,
-  menu,
-  relations,
-}: {
-  spec: MarkersSpec
-  menu?: MarkersSpec['menu']
-  relations: RelationApi | null
-}) {
+function MarkersFromSpec({ spec, menu }: { spec: MarkersSpec; menu?: MarkersSpec['menu'] }) {
   const { kind, id, menu: _own, ...rest } = spec
   void kind
   void id
   void _own
-  // Le second argument est ce qui remplace la render-prop de `<RelationLayer>` : sans
-  // enfants, c'est par là que « Distance autour › » arrive dans le menu d'un marker.
-  const withRelations = useMemo(
-    () => (menu ? (m: MarkerData<unknown>) => menu(m, relations) : undefined),
-    [menu, relations],
-  )
-  return <MarkerLayer {...rest} menu={withRelations} />
+  return <MarkerLayer {...rest} menu={useMenuWithRelations(menu)} />
 }
 
 /**
@@ -337,6 +322,7 @@ export function MapSurfaces<T, TPin>({
           sur la marque peinte dans le canvas (cf. `Watermark`). Le mark visible ne dépend
           pas de ce nœud — le retirer n'enlève que le clic, pas les pixels. */}
       <WatermarkLink />
+      <Attribution />
     </>
   )
 }

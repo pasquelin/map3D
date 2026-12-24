@@ -4,6 +4,7 @@
 import type { TilesConfig } from '../config/types'
 import { GoogleTileSource } from './googleTiles'
 import { InternalTileSource } from './internalTiles'
+import { isServable } from './publicTiles'
 
 export type TileSource = {
   /** URL d'une tuile — la session, pour un fournisseur qui en a une, doit être établie. */
@@ -28,7 +29,7 @@ export type TileSource = {
  */
 export function createTileSource(cfg: TilesConfig, origin: string, apiKey?: string): TileSource | null {
   if (cfg.provider === 'internal') {
-    return origin && cfg.internalTileUrl ? new InternalTileSource(cfg, origin) : null
+    return isServable(cfg.internalTileUrl, origin) ? new InternalTileSource(cfg, origin) : null
   }
   return apiKey ? new GoogleTileSource(apiKey, cfg) : null
 }

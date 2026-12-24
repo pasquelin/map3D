@@ -4,7 +4,7 @@
 import { defaultConfig } from '../config/defaultConfig'
 import { resolveLocale, resolveRegion } from '../config/mergeConfig'
 import type { TilesConfig } from '../config/types'
-import { fetchWithPolicy, HttpError } from './fetchPolicy'
+import { fetchJsonWithPolicy, HttpError } from './fetchPolicy'
 import { DEG2RAD, RAD2DEG, TILE_SIZE } from './math'
 import { TileDeferred } from './TileQueue'
 
@@ -115,9 +115,9 @@ export class GoogleTileSource {
       const cfg = this.cfg
       const language = resolveLocale(cfg.language)
       const region = resolveRegion(cfg.region)
-      let res: Response
+      let body: { session: string }
       try {
-        res = await fetchWithPolicy(
+        body = await fetchJsonWithPolicy(
           `${cfg.sessionUrl}?key=${encodeURIComponent(this.apiKey)}`,
           {
             method: 'POST',
@@ -143,8 +143,6 @@ export class GoogleTileSource {
         this.retryAt = Date.now() + (auth ? cfg.backoffAuthMs : cfg.backoffTransientMs)
         throw err
       }
-      const body = (await res.json()) as { session: string }
-
       this.retryAt = 0
       this.session = body.session
       // Après le succès SEULEMENT : un échec laisserait sinon l'objet prétendre

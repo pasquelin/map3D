@@ -4,15 +4,10 @@ import type { LinkLayer } from '../../layers/LinkLayer'
 import type { RelationEngine } from '../../relations/core/engine'
 import { useConfig } from '../context'
 import { isActiveMap } from '../activeMap'
+import { inTextInput } from '../components/shortcuts'
 
 /** Classe posée sur le conteneur carte quand un lien est survolé (curseur). */
 const HOVER_CLASS = 'm3d-hover-link'
-
-/** Un champ de saisie a-t-il le focus ? Échap lui appartient alors, pas à la carte. */
-function isEditingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  return target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
-}
 
 /**
  * Gestes des liens de relation : survol, clic (ouvrir/refermer un itinéraire) et
@@ -83,6 +78,8 @@ export function useRelationInteraction(
       if (frame === 0) frame = requestAnimationFrame(test)
     }
     const onLeave = () => {
+      // Test encore en file : il rallumerait le survol après la sortie du pointeur.
+      hasPending = false
       setHoveredId(null)
       overlay.parentElement?.classList.remove(HOVER_CLASS)
     }
@@ -127,7 +124,7 @@ export function useRelationInteraction(
       // La carte est montée DANS une application : Échap y sert aussi à quitter un
       // champ ou à refermer une surface. Effacer toutes les relations parce qu'une
       // modale de l'hôte se ferme serait une prise d'otage du raccourci.
-      if (e.defaultPrevented || isEditingTarget(e.target) || !isActiveMap(engine)) return
+      if (e.defaultPrevented || inTextInput(e) || !isActiveMap(engine)) return
       if (relations.snapshots.length === 0) return
       const traced = relations.snapshots.some((s) => s.tracedLinkId !== null)
       if (traced) relations.untrace()

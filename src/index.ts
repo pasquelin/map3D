@@ -202,6 +202,8 @@ export type {
   TemplatesConfig,
   TileMapType,
   TileProvider,
+  TileCredit,
+  PublicTilesConfig,
   TilesConfig,
   BuildingsConfig,
   CaptureConfig,
@@ -249,7 +251,7 @@ export type { Preferences, QualityChoice, KeyboardLayout, MoveSpeed, BindableAct
 export { defaultPreferences, preferencesToPartialConfig } from './config/preferences'
 export type { PreferencesStore } from './react/preferences/preferencesStore'
 export { usePreferences } from './react/preferences/context'
-export { fetchWithPolicy, HttpError } from './core/fetchPolicy'
+export { fetchJsonWithPolicy, fetchWithPolicy, HttpError } from './core/fetchPolicy'
 /** Constantes à source unique — cf. l'audit des valeurs dupliquées. */
 export { CAMERA_FOV, TILE_SIZE } from './core/math'
 export { DEFAULT_STROKE_OPACITY, MEASURE_STROKE_OPACITY } from './core/geometryMaterials'

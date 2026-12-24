@@ -20,6 +20,7 @@ import {
   storePartial,
   withLeaf,
 } from '../config/configSchema'
+import { GOOGLE_MAPS_KEY } from '../config/env'
 import { assignDraft } from '../config/draft'
 import { isRecord } from '../config/isRecord'
 import type { MapPropsSettings } from '../config/mapProps'
@@ -87,6 +88,9 @@ type Container = Pane | FolderApi | TabPageApi
 
 /** Largeur de la colonne. Locale : un export de valeur ici casserait le Fast Refresh. */
 const PANE_WIDTH = 340
+
+/** Choix « Google » de la source des tuiles : les autres valeurs sont des origines de serveur. */
+const GOOGLE = 'google'
 
 /** ❄ = ne prend effet qu'au remontage. 💰 = pèse sur la facture d'un fournisseur. */
 function labelFor(leaf: Leaf): string {
@@ -208,7 +212,7 @@ export function ConfigPane(props: ConfigPaneProps) {
     // elle mérite d'être VUE plutôt que devinée au ❄ de chaque libellé.
     mapPage.addBlade({ view: 'separator' })
     mapPage
-      .addBinding(mapDraft, 'mapMode', { label: 'fond', options: { 'plan 2D': 'plan', '3D photo': '3d' } })
+      .addBinding(mapDraft, 'mapMode', { label: 'fond', options: { 'plan 2D': 'plan', '3D': '3d' } })
       .on('change', emitMapProps)
     mapPage.addBinding(mapDraft, 'fallbackGlobe', { label: '❄ globe de repli' }).on('change', emitMapProps)
     mapPage.addBinding(mapDraft, 'intro', { label: '❄ vol d’intro' }).on('change', emitMapProps)
@@ -302,7 +306,11 @@ export function ConfigPane(props: ConfigPaneProps) {
           // se déclencherait aussi pour les onglets Carte et Data, qui n'ont rien à voir
           // avec `flat` — et rejouerait un merge de config à chaque clic.
           const { leaf } = node
-          parent.addBinding(flat, leaf.path, paramsFor(leaf)).on('change', (ev) => push(ev.last, leaf))
+          parent.addBinding(flat, leaf.path, paramsFor(leaf)).on('change', (ev) => {
+            push(ev.last, leaf)
+            // Les raccourcis de l'onglet Carte montrent les mêmes valeurs.
+            if (ev.last) mapPage.refresh()
+          })
           continue
         }
         const folder = parent.addFolder({ title: folderLabelOf(node.path), expanded: false })
@@ -319,28 +327,55 @@ export function ConfigPane(props: ConfigPaneProps) {
     addNodes(configPage, tree, 0)
 
     /**
-     * Raccourci « Mode piéton » sur l'onglet Carte.
+     * Raccourcis de l'onglet Carte vers des feuilles de « Réglages ».
      *
-     * Ce sont les MÊMES feuilles que dans « Réglages », pas une copie : les deux
-     * contrôleurs écrivent dans `flat`, ils ne peuvent donc pas diverger. Ces trois-là se
-     * règlent EN MARCHANT, et les chercher parmi deux cents champs repliés cassait le geste.
+     * Ce sont les MÊMES feuilles, pas une copie : les deux contrôleurs écrivent dans `flat`,
+     * ils ne peuvent donc pas diverger. Ceux-là se règlent EN MARCHANT : les chercher
+     * parmi deux cents champs repliés cassait le geste.
      *
      * Pas dans `uiTab` malgré l'apparence : cet onglet possède `UiSettings` (les surfaces
      * de `<Map>`) et ignore `MapConfig` — y brancher de la config y dupliquerait l'état.
      */
-    const PEDESTRIAN_SHORTCUTS = ['pedestrian.walkSpeed', 'pedestrian.sprintFactor', 'pedestrian.eyeHeightMeters']
-    const walkFolder = mapPage.addFolder({ title: 'Mode piéton', expanded: true })
-    for (const path of PEDESTRIAN_SHORTCUTS) {
-      const leaf = leaves.find((l) => l.path === path)
-      if (!leaf) continue
-      walkFolder.addBinding(flat, leaf.path, paramsFor(leaf)).on('change', (ev) => {
-        push(ev.last, leaf)
-        // Le jumeau dans « Réglages » doit suivre — mais à la FIN du geste seulement :
-        // rafraîchir la page à chaque `pointermove` repeindrait ses ~200 contrôleurs sur
-        // le thread qui rend la 3D, c'est-à-dire en faussant la fluidité qu'on juge.
-        if (ev.last) configPage.refresh()
-      })
+    const addShortcuts = (title: string, paths: readonly string[]) => {
+      const folder = mapPage.addFolder({ title, expanded: true })
+      for (const path of paths) {
+        const leaf = leaves.find((l) => l.path === path)
+        if (!leaf) continue
+        folder.addBinding(flat, leaf.path, paramsFor(leaf)).on('change', (ev) => {
+          push(ev.last, leaf)
+          // Le jumeau dans « Réglages » doit suivre — mais à la FIN du geste seulement :
+          // rafraîchir la page à chaque `pointermove` repeindrait ses ~200 contrôleurs sur
+          // le thread qui rend la 3D, c'est-à-dire en faussant la fluidité qu'on juge.
+          if (ev.last) configPage.refresh()
+        })
+      }
     }
+    /**
+     * Une seule liste pour deux feuilles : Google ou un serveur (`provider`), et lequel
+     * (`origin`). Accesseurs et non copie : la valeur se relit toujours dans `flat`.
+     */
+    const tiles = {
+      get source(): string {
+        return flat['providers.tiles.provider'] === 'external' ? GOOGLE : String(flat['providers.internal.origin'])
+      },
+      set source(next: string) {
+        flat['providers.tiles.provider'] = next === GOOGLE ? 'external' : 'internal'
+        if (next !== GOOGLE) flat['providers.internal.origin'] = next
+      },
+    }
+    const servers = leaves.find((l) => l.path === 'providers.internal.origin')?.meta.options
+    mapPage
+      .addBinding(tiles, 'source', {
+        label: 'source des tuiles',
+        // Google ne dessine que le plan : en 3D, le sol reste celui du serveur des bâtiments.
+        options: { ...servers, ...(GOOGLE_MAPS_KEY ? { 'Google (plan 2D)': GOOGLE } : {}) },
+        index: 0,
+      })
+      .on('change', () => {
+        push()
+        configPage.refresh()
+      })
+    addShortcuts('Mode piéton', ['pedestrian.walkSpeed', 'pedestrian.sprintFactor', 'pedestrian.eyeHeightMeters'])
 
     // ── Onglets « Interface » et « Données » ────────────────────────────────────
     // `propsRef` EST le contexte des deux onglets : `ConfigPaneProps` contient déjà

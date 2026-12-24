@@ -1,4 +1,14 @@
-import { type CSSProperties, type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import {
+  type CSSProperties,
+  type Ref,
+  type RefObject,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react'
 import type { CameraState } from '../core/Camera'
 import type { ImmersionLevel } from '../core/pedestrianState'
 import { type InteractiveMode, MapEngine, type MapMode, WHEEL_SURFACE_ATTR } from '../core/MapEngine'
@@ -9,7 +19,7 @@ import type { LatLng } from '../shared'
 import { injectStyles } from '../style/injectStyles'
 import { themeToVars } from '../style/themeToVars'
 import { configToVars } from '../style/configToVars'
-import type { PartialConfig } from '../config/types'
+import type { MapConfig, PartialConfig } from '../config/types'
 import type { PartialLabels } from '../labels/types'
 import type { MapTheme, ThemeInput } from '../theme/types'
 import { MapProvider } from './MapProvider'
@@ -168,6 +178,85 @@ const applyAnimations = (eng: MapEngine, a: MapTheme['animations']): void => {
   eng.globeDuration = a.globe
 }
 
+type EngineCallbacks = Pick<MapProps, 'onViewportChange' | 'onCameraChange' | 'onReady'>
+
+/**
+ * Branche un moteur neuf à la carte et rend son démontage.
+ *
+ * Hors du composant à dessein : une fermeture créée dans l'effet retiendrait son rendu, où
+ * `engine` désigne encore le moteur REMPLACÉ — resté en mémoire aussi longtemps que le neuf.
+ */
+function wireEngine(
+  eng: MapEngine,
+  {
+    container,
+    posKey,
+    cbRef,
+    configRef,
+    setEngine,
+  }: {
+    container: HTMLElement
+    posKey: string | undefined
+    cbRef: RefObject<EngineCallbacks>
+    configRef: RefObject<MapConfig>
+    setEngine: (engine: null) => void
+  },
+): () => void {
+  const offReady = eng.on('ready', (e) => cbRef.current.onReady?.(e))
+  const offCam = eng.on('camera', (s) => cbRef.current.onCameraChange?.(s))
+  const offVp = eng.on('viewport', (v) =>
+    cbRef.current.onViewportChange?.({
+      bounds: v.bounds,
+      center: v.center,
+      zoom: v.zoom,
+    }),
+  )
+  // Mémorise la position stabilisée (debounce). La garde s'évalue à l'ÉCRITURE :
+  // pendant l'intro rien n'est mémorisé, et la frame d'atterrissage (émise alors
+  // que l'intro est encore active) est bien sauvée 400 ms plus tard.
+  let saveTimer = 0
+  const offSave = posKey
+    ? eng.on('camera', () => {
+        window.clearTimeout(saveTimer)
+        saveTimer = window.setTimeout(() => {
+          if (eng.introActive) return
+          const s = eng.camera.getState()
+          writeStoredJSON(posKey, {
+            lat: s.lat,
+            lng: s.lng,
+            altitude: s.altitude,
+          })
+        }, configRef.current.data.positionSaveDebounceMs)
+      })
+    : null
+  const ro = new ResizeObserver(() => {
+    const r = container.getBoundingClientRect()
+    // Conteneur masqué (display:none, onglet inactif, panneau replié, transition) :
+    // on IGNORE la mesure au lieu de propager 0. La dernière taille valide reste en
+    // vigueur, donc la caméra ne traverse pas d'état dégénéré et rien n'est
+    // reprojeté pour rien ; au retour à l'écran, le vrai resize suit.
+    // (`setSize` planche de son côté — ceci évite en plus le rendu 1×1 transitoire.)
+    if (r.width < 1 || r.height < 1) return
+    eng.setSize(r.width, r.height)
+  })
+  ro.observe(container)
+  // Carte active pour les raccourcis globaux (cf. `activeMap.ts`) : la racine porte
+  // la détection, le registre survit aux arbres React.
+  const offActive = registerActiveMap(eng, container)
+
+  return () => {
+    offActive()
+    offReady()
+    offCam()
+    offVp()
+    offSave?.()
+    window.clearTimeout(saveTimer)
+    ro.disconnect()
+    eng.dispose()
+    setEngine(null)
+  }
+}
+
 export function Map<T = unknown, TPin = unknown>(props: MapProps<T, TPin>) {
   const { theme, colorScheme, labels, config } = props
   // Structure conditionnelle assumée : passer de « avec thème » à « sans thème » sur
@@ -191,6 +280,8 @@ function MapBody<T = unknown, TPin = unknown>(props: MapProps<T, TPin>) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
   const [engine, setEngine] = useState<MapEngine | null>(null)
+  /** Rang du moteur, en `key` du sous-arbre : couches et caches bâtis sur l'ancien partent avec lui. */
+  const [engineRank, bumpEngineRank] = useReducer((n: number) => n + 1, 0)
 
   // Écrit UNE fois (cf. `MarkerLayer`) : deux littéraux jumeaux se désynchronisent
   // en silence dès qu'on ajoute un callback à l'un sans penser à l'autre.
@@ -270,60 +361,9 @@ function MapBody<T = unknown, TPin = unknown>(props: MapProps<T, TPin>) {
     eng.setSize(rect.width || fw, rect.height || fh)
     eng.start()
 
-    const offReady = eng.on('ready', (e) => cbRef.current.onReady?.(e))
-    const offCam = eng.on('camera', (s) => cbRef.current.onCameraChange?.(s))
-    const offVp = eng.on('viewport', (v) =>
-      cbRef.current.onViewportChange?.({
-        bounds: v.bounds,
-        center: v.center,
-        zoom: v.zoom,
-      }),
-    )
-    // Mémorise la position stabilisée (debounce). La garde s'évalue à l'ÉCRITURE :
-    // pendant l'intro rien n'est mémorisé, et la frame d'atterrissage (émise alors
-    // que l'intro est encore active) est bien sauvée 400 ms plus tard.
-    let saveTimer = 0
-    const offSave = posKey
-      ? eng.on('camera', () => {
-          window.clearTimeout(saveTimer)
-          saveTimer = window.setTimeout(() => {
-            if (eng.introActive) return
-            const s = eng.camera.getState()
-            writeStoredJSON(posKey, {
-              lat: s.lat,
-              lng: s.lng,
-              altitude: s.altitude,
-            })
-          }, configRef.current.data.positionSaveDebounceMs)
-        })
-      : null
-    const ro = new ResizeObserver(() => {
-      const r = container.getBoundingClientRect()
-      // Conteneur masqué (display:none, onglet inactif, panneau replié, transition) :
-      // on IGNORE la mesure au lieu de propager 0. La dernière taille valide reste en
-      // vigueur, donc la caméra ne traverse pas d'état dégénéré et rien n'est
-      // reprojeté pour rien ; au retour à l'écran, le vrai resize suit.
-      // (`setSize` planche de son côté — ceci évite en plus le rendu 1×1 transitoire.)
-      if (r.width < 1 || r.height < 1) return
-      eng.setSize(r.width, r.height)
-    })
-    ro.observe(container)
-    // Carte active pour les raccourcis globaux (cf. `activeMap.ts`) : la racine porte
-    // la détection, le registre survit aux arbres React.
-    const offActive = registerActiveMap(eng, container)
-
     setEngine(eng)
-    return () => {
-      offActive()
-      offReady()
-      offCam()
-      offVp()
-      offSave?.()
-      window.clearTimeout(saveTimer)
-      ro.disconnect()
-      eng.dispose()
-      setEngine(null)
-    }
+    bumpEngineRank()
+    return wireEngine(eng, { container, posKey, cbRef, configRef, setEngine })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.googleMapsApiKey, props.tileset3d?.key])
 
@@ -433,7 +473,7 @@ function MapBody<T = unknown, TPin = unknown>(props: MapProps<T, TPin>) {
       {/* Surface carte : la molette au-dessus des formes/du marquee zoome la carte. */}
       <div ref={overlayRef} className="m3d-overlay" {...{ [WHEEL_SURFACE_ATTR]: '' }} />
       {mapCtx && (
-        <MapContext.Provider value={mapCtx}>
+        <MapContext.Provider key={engineRank} value={mapCtx}>
           {/* La loupe enveloppe l'arbre : elle FOURNIT son contexte (bouton de barre,
               `useLens()`) et les couches montées dessous — dessin compris — le
               consomment. C'est ce sens de lecture qui permet à `<DrawLayer>` de

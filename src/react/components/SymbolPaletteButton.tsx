@@ -1,4 +1,6 @@
-import { mdiInformationOutline, mdiMagnify } from '@mdi/js'
+import { mdiInformationOutline } from '@mdi/js'
+import { PanelSearch } from './PanelSearch'
+import { activateOnKey } from './activateOnKey'
 import { UiIcon } from './UiIcon'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { normalizeSearch } from '../../search/match'
@@ -156,15 +158,7 @@ function SymbolPanel({ close }: { close: () => void }) {
 
   return (
     <>
-      <div className="m3d-tagsearch">
-        <UiIcon path={mdiMagnify} />
-        <input
-          autoFocus
-          value={query}
-          placeholder={labels.symbols.searchPlaceholder}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
+      <PanelSearch value={query} placeholder={labels.symbols.searchPlaceholder} onChange={setQuery} />
 
       {affiliations.length > 1 && (
         <div className="m3d-symvariants" role="group" aria-label={labels.symbols.affiliation}>
@@ -265,16 +259,7 @@ const PaletteItem = memo(function PaletteItem({
     <div
       onPointerDown={multi ? undefined : drag.onPointerDown}
       onClick={multi ? () => onPick(entry.key) : undefined}
-      onKeyDown={
-        multi
-          ? (e) => {
-              if (e.key !== 'Enter' && e.key !== ' ') return
-              // Espace ferait défiler le panneau, comme sur tout `role="button"` non natif.
-              e.preventDefault()
-              onPick(entry.key)
-            }
-          : undefined
-      }
+      onKeyDown={multi ? activateOnKey(() => onPick(entry.key)) : undefined}
       role={multi ? 'button' : undefined}
       tabIndex={multi ? 0 : undefined}
       // `drag.className` porte `touch-action:none` : l'omettre laisserait le geste de

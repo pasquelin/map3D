@@ -18,6 +18,7 @@ import {
   canEnterMode,
   deriveBasemapCapabilities,
   type MapMode,
+  sameCredits,
 } from './basemap'
 import { boundsOfCircle, boundsOfLatLngs } from './bounds'
 import type { CaptureOptions } from './capture'
@@ -75,6 +76,7 @@ import { ClusterRegistry } from './ClusterRegistry'
 import { CounterRegistry } from './CounterRegistry'
 import type { ViewStats } from './viewStats'
 import { MarkerRegistry } from './MarkerQuery'
+import { resolveTileProviders, type TileProviders } from './publicTiles'
 import { TagFilter } from './TagFilter'
 
 export type { PointerInterceptor, PointerPhase } from './pointer'
@@ -690,6 +692,7 @@ export class MapEngine {
   constructor(opts: MapEngineOptions) {
     this.canvas = opts.canvas
     this.config = opts.config ?? defaultConfig
+    this.tileProviders = resolveTileProviders(this.config.providers)
     // `graticule.enabled` est l'état de DÉPART, lu une seule fois : la suite vit ici, parce
     // que trois commandes distinctes la pilotent (cf. `setGraticuleVisible`).
     this.graticuleVisible = this.config.graticule.enabled
@@ -805,8 +808,8 @@ export class MapEngine {
       this.internalSurface,
       this.tiles.ellipsoid,
       (cfg, origin) => createTileSource(cfg, origin, apiKey),
-      this.config.providers.tiles,
-      this.config.providers.internal,
+      this.tileProviders.tiles,
+      this.tileProviders.internal,
       opts.oceanColor,
     )
     // Anisotropie résolue une fois : `0` en config = le maximum que le GPU sait faire.
@@ -818,8 +821,8 @@ export class MapEngine {
     this.buildings = new BuildingsLayer(
       this.internalSurface,
       this.tiles.ellipsoid,
-      this.config.providers.buildings,
-      this.config.providers.internal,
+      this.tileProviders.buildings,
+      this.tileProviders.internal,
       {
         wall: opts.buildingColor ?? defaultTheme.globe.buildingColor,
         roof: opts.buildingRoofColor ?? defaultTheme.globe.buildingRoofColor,
@@ -1058,6 +1061,11 @@ export class MapEngine {
   }
 
   addLayer(layer: Layer): void {
+    // Ajout tardif (après un `import()`) sur un moteur détruit : plus personne ne la libérerait.
+    if (this.disposed) {
+      layer.dispose()
+      return
+    }
     this.layers.add(layer)
     // Config poussée à l'ajout : une couche montée après un `setConfig` doit partir
     // avec les réglages courants, pas avec ses défauts. Même raison pour la vue au ras
@@ -1116,6 +1124,7 @@ export class MapEngine {
     if (this.config === config) return
     const prev = this.config
     this.config = config
+    this.tileProviders = resolveTileProviders(config.providers)
     this.invalidate()
     if (prev.performance.pixelRatio !== config.performance.pixelRatio) this.applyResolution()
     const depth = config.performance.overlayDepth
@@ -1130,8 +1139,8 @@ export class MapEngine {
     this.provider3d = config.providers.tiles3d.provider
     // L'origine du serveur interne est PARTAGÉE : le fond 2D et le volume la lisent au
     // même endroit (`providers.internal`), puisque les deux sortent du même serveur.
-    this.basemap2d.setConfig(this.effectiveTilesConfig(), config.providers.internal)
-    this.buildings.setConfig(config.providers.buildings, config.providers.internal)
+    this.basemap2d.setConfig(this.effectiveTilesConfig(), this.tileProviders.internal)
+    this.buildings.setConfig(this.tileProviders.buildings, this.tileProviders.internal)
     this.navKeys.setConfig(config.interaction.shortcuts.navigate)
     this.camera.setConfig(config)
     this.pedestrianCtl.setConfig(config)
@@ -1294,6 +1303,8 @@ export class MapEngine {
 
   /** Type de carte affiché — cf. `MapMode` : 'plan' = carte plate, '3d' = volume. */
   private mapMode: MapMode = '3d'
+  /** Qui sert les gabarits internes : l'hôte, ou les services publics. */
+  private tileProviders: TileProviders
   private basemapState: BasemapState = deriveBasemapCapabilities(
     '3d',
     {
@@ -1304,6 +1315,7 @@ export class MapEngine {
       has3dTileset: false,
       hasRelief: false,
       hasBuildings: false,
+      credits: { plan: [], volume: [] },
     },
     false,
   )
@@ -1335,6 +1347,11 @@ export class MapEngine {
       // Le relief terrain-RGB est la phase suivante de la feature.
       hasRelief: false,
       hasBuildings: this.buildings.hasSource,
+      // Google affiche ses propres mentions : rien à créditer quand c'est lui qui peint.
+      credits: {
+        plan: this.effectiveTilesConfig().provider === 'internal' ? this.tileProviders.credits.plan : [],
+        volume: this.provider3d === 'internal' ? this.tileProviders.credits.volume : [],
+      },
     }
   }
 
@@ -1352,7 +1369,8 @@ export class MapEngine {
       s.trafficAvailable === next.trafficAvailable &&
       s.canPlan === next.canPlan &&
       s.can3d === next.can3d &&
-      s.canPickBuildings === next.canPickBuildings
+      s.canPickBuildings === next.canPickBuildings &&
+      sameCredits(s.credits, next.credits)
     )
     if (changed) {
       this.basemapState = next
@@ -1914,7 +1932,7 @@ export class MapEngine {
    * éteint hors mode plan, où le volume interne, lui, n'existe pas.
    */
   private effectiveTilesConfig(): TilesConfig {
-    const tiles = this.config.providers.tiles
+    const tiles = this.tileProviders.tiles
     if (this.internalVolume) return { ...tiles, provider: 'internal' }
     if (this.basemap2d.trafficOn && this.canBorrowTraffic) return { ...tiles, provider: 'external' }
     return tiles
@@ -1930,7 +1948,7 @@ export class MapEngine {
    * `setMapMode`.
    */
   private get canBorrowTraffic(): boolean {
-    const tiles = this.config.providers.tiles
+    const tiles = this.tileProviders.tiles
     return tiles.provider === 'internal' && tiles.trafficViaExternal && !!this.googleMapsApiKey
   }
 
@@ -1965,7 +1983,7 @@ export class MapEngine {
     const in2d = this.mapMode !== '3d'
     const external3d = this.provider3d === 'external'
     // Le fond peut devoir changer de fournisseur avec le mode (cf. `effectiveTilesConfig`).
-    this.basemap2d.setConfig(this.effectiveTilesConfig(), this.config.providers.internal)
+    this.basemap2d.setConfig(this.effectiveTilesConfig(), this.tileProviders.internal)
     /**
      * Volume interne : le tileset photoréaliste ne se montre JAMAIS — et le fond raster
      * reste affiché, y compris en mode '3d'. C'est lui que le relief du serveur interne
@@ -1973,6 +1991,9 @@ export class MapEngine {
      * volume interne pas encore reconstruit).
      */
     const show3dTileset = !in2d && external3d
+    // Un calque qui n'est plus alimenté rend son travail inachevé (cf. `feedBasemap`/`internal3d`).
+    if (show3dTileset) this.basemap2d.abandonPending()
+    if (!this.internalVolume) this.buildings.abandonPending()
     /**
      * Altitude de la surface reconstruite localement — fond raster ET volumes la
      * partagent : deux références différentes feraient flotter les bâtiments au-dessus du
@@ -2173,7 +2194,7 @@ export class MapEngine {
   setTrafficVisible(visible: boolean): void {
     const caps = deriveBasemapCapabilities(this.mapMode, this.basemapSupport(), visible)
     this.basemap2d.setTraffic(visible && caps.trafficAvailable)
-    this.basemap2d.setConfig(this.effectiveTilesConfig(), this.config.providers.internal)
+    this.basemap2d.setConfig(this.effectiveTilesConfig(), this.tileProviders.internal)
     this.syncBasemap()
   }
 
@@ -2552,7 +2573,7 @@ export class MapEngine {
   /** Un fournisseur de tuiles a-t-il du travail en vol (téléchargement, parse, montage) ? */
   private tilesBusy(): boolean {
     if (this.mapMode === '3d' && this.provider3d === 'external') return this.tiles.loadProgress < 1
-    return this.basemap2d.busy || this.buildings.busy
+    return this.basemap2d.busy || (this.internalVolume && this.buildings.busy)
   }
 
   /**
@@ -2757,7 +2778,7 @@ export class MapEngine {
        * cache de volumes que le retour en 3D doit re-télécharger.
        */
       if (internal3d) {
-        const b = this.config.providers.buildings
+        const b = this.tileProviders.buildings
         // Hauteur au-dessus du SOL, jamais du toit : `terrainElevation` vient d'un raycast au
         // centre de l'écran qui, en fournisseur interne, touche le bâti extrudé (cf. le bloc
         // `in2d` d'`applyModeVisibility`) — le seuil sauterait d'un étage en survolant une tour.
@@ -2913,6 +2934,7 @@ export class MapEngine {
    * Réentrance interdite (un `pixelRatio` surélevé fausserait une capture concurrente).
    */
   async capture(opts: CaptureOptions = {}): Promise<Blob> {
+    if (this.disposed) throw new Error('map3d: capture impossible, la carte est démontée')
     if (this.capturing) throw new Error('map3d: une capture est déjà en cours')
     const cfg = this.config.capture
     const format = opts.format ?? cfg.format
@@ -3126,7 +3148,7 @@ export class MapEngine {
    * le budget (32 tuiles) est dimensionné pour le rayon plein, pas pour un rayon rétréci.
    */
   private volumeBounds(state: CameraState): Bounds {
-    return boundsOfCircle({ lat: state.lat, lng: state.lng }, this.config.providers.buildings.maxViewDistance)
+    return boundsOfCircle({ lat: state.lat, lng: state.lng }, this.tileProviders.buildings.maxViewDistance)
   }
 
   private computeBounds(center: CameraState): Bounds {
@@ -3556,15 +3578,32 @@ export class MapEngine {
     this.fallback = null
     this.fallbackGraticule = null
     this.tiles.dispose()
-
-    this.renderer.dispose()
+    // `GlobeControls.dispose` ne fait que se détacher : son repère de pivot reste à libérer.
+    ;(this.controls as unknown as { pivotMesh: { dispose(): void } }).pivotMesh.dispose()
+    // AVANT le renderer : après lui, three a oublié ses textures et `dispose()` ne supprime
+    // plus rien sur le GPU — or le contexte survit quand le moteur est recréé sur ce canvas.
     this.sky.dispose()
     this.watermark.dispose()
+    this.renderer.dispose()
+    this.releaseContext()
     this.enrichment.dispose()
     this.plugins.dispose()
     this.templates.dispose()
     this.canvas.parentElement?.removeEventListener('wheel', this.forwardWheel)
     this.labelRenderer.domElement.remove()
     for (const set of Object.values(this.listeners)) set.clear()
+  }
+
+  /**
+   * Rend le contexte WebGL au démontage de la carte. Laissé au ramasse-miettes, il s'accumule :
+   * au-delà d'une quinzaine, le navigateur coupe le plus ancien, parfois celui d'une carte visible.
+   *
+   * Différé et conditionnel : React détache le canvas APRÈS le nettoyage des effets, et un
+   * moteur recréé sur le même canvas (source changée, StrictMode) reprend ce contexte.
+   */
+  private releaseContext(): void {
+    setTimeout(() => {
+      if (!this.canvas.isConnected) this.renderer.forceContextLoss()
+    })
   }
 }

@@ -14,7 +14,7 @@ export const CSS_CHASSIS = `
 .m3d-panel,.m3d-markertip,.m3d-tip,.m3d-menu-panel,.m3d-relbar,
 .m3d-controls-group,.m3d-drawbar,.m3d-search-box,.m3d-pindock,.m3d-pindock-toggle,.m3d-lenszone-x,.m3d-readout{
   background:var(--m3d-panel);border:1px solid var(--m3d-border);
-  backdrop-filter:blur(20px);color:var(--m3d-text)}
+  backdrop-filter:var(--m3d-surface-filter);color:var(--m3d-text)}
 /* Meubles : posés sur la carte, ombre discrète. */
 .m3d-controls-group,.m3d-drawbar,.m3d-search-box,.m3d-pindock,.m3d-pindock-toggle,.m3d-lenszone-x,.m3d-readout{
   box-shadow:var(--m3d-shadow-sm)}
