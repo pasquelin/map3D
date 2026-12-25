@@ -6,6 +6,8 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+## [0.11.2] — 2026-12-25
+
 ### Corrigé
 
 - **Réglage numérique d'un plugin** : un champ vidé ne transmet plus `NaN`, une saisie hors bornes est ramenée à
