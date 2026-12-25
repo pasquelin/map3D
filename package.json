@@ -1,6 +1,6 @@
 {
   "name": "@pasquelin/map3d",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "packageManager": "pnpm@11.16.0",
   "description": "React 3D map component built on Three.js: photorealistic globe (Google 3D Tiles, Cesium ion), markers, clustering, drawing editor, GeoJSON and live data. Themable, translatable, fully typed.",
   "keywords": [
