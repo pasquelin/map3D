@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
 /**
@@ -12,11 +12,28 @@ import react from '@vitejs/plugin-react'
 const PLUGINS_REPO = resolve(__dirname, '../../../plugingsMap3D')
 const pluginsRepoFound = existsSync(PLUGINS_REPO)
 
+/**
+ * Mesure d'audience de la démo publiée : la même balise que la vitrine (`site/template.html`),
+ * bandeau de consentement compris. Au BUILD seulement : ni le dev local, ni la source de
+ * l'exemple, que des lecteurs recopient, ne doivent alimenter ces statistiques.
+ */
+const audience: Plugin = {
+  name: 'map3d-example-audience',
+  apply: 'build',
+  transformIndexHtml: () => [
+    {
+      tag: 'script',
+      attrs: { defer: true, src: 'https://www.pasquelin.com/shared/consent.v1.js', 'data-ga': 'G-X64BG5H958' },
+      injectTo: 'head',
+    },
+  ],
+}
+
 // App d'exemple : carte 3D plein écran.
 // La librairie est aliasée vers les sources pour un dev en direct (HMR).
 export default defineConfig({
   root: resolve(__dirname),
-  plugins: [react()],
+  plugins: [react(), audience],
   resolve: {
     alias: {
       // L'entrée à part AVANT la principale : un alias en chaîne capture aussi les
