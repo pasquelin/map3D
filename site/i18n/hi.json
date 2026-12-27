@@ -104,6 +104,9 @@
     "plugins": "वैकल्पिक प्लगइन — IGN Géoplateforme, Windy, इनडोर फ़्लोर प्लान — <a href=\"https://github.com/pasquelin/plugingsMap3D\">एक अलग रिपॉज़िटरी</a> में हैं, और आप <a href=\"https://github.com/pasquelin/map3D/blob/main/docs/en/PLUGINS.md\">प्लगइन API</a> से अपना भी लिख सकते हैं।"
   },
   "footer": {
+    "privacy": "गोपनीयता",
+    "privacyHref": "https://www.pasquelin.com/en/privacy/",
+    "cookies": "कुकी",
     "docsFr": "दस्तावेज़ 🇫🇷",
     "docsEn": "दस्तावेज़ 🇬🇧",
     "plugins": "प्लगइन",

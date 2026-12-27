@@ -105,6 +105,9 @@
     "plugins": "الإضافات الاختيارية — IGN Géoplateforme وWindy ومخطّطات الطوابق الداخلية — تعيش في <a href=\"https://github.com/pasquelin/plugingsMap3D\">مستودع منفصل</a>، ويمكنك كتابة إضافتك بواسطة <a href=\"https://github.com/pasquelin/map3D/blob/main/docs/en/PLUGINS.md\">واجهة الإضافات</a>."
   },
   "footer": {
+    "privacy": "الخصوصية",
+    "privacyHref": "https://www.pasquelin.com/en/privacy/",
+    "cookies": "ملفات تعريف الارتباط",
     "docsFr": "التوثيق 🇫🇷",
     "docsEn": "التوثيق 🇬🇧",
     "plugins": "الإضافات",
