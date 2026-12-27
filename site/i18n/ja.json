@@ -104,6 +104,9 @@
     "plugins": "任意のプラグイン —— IGN Géoplateforme、Windy、屋内フロアプラン —— は<a href=\"https://github.com/pasquelin/plugingsMap3D\">別リポジトリ</a>にあり、<a href=\"https://github.com/pasquelin/map3D/blob/main/docs/en/PLUGINS.md\">プラグイン API</a> で自作もできます。"
   },
   "footer": {
+    "privacy": "プライバシー",
+    "privacyHref": "https://www.pasquelin.com/en/privacy/",
+    "cookies": "Cookie",
     "docsFr": "ドキュメント 🇫🇷",
     "docsEn": "ドキュメント 🇬🇧",
     "plugins": "プラグイン",

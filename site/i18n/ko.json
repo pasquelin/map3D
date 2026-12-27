@@ -104,6 +104,9 @@
     "plugins": "선택 플러그인 —— IGN Géoplateforme, Windy, 실내 도면 —— 은 <a href=\"https://github.com/pasquelin/plugingsMap3D\">별도 저장소</a>에 있으며, <a href=\"https://github.com/pasquelin/map3D/blob/main/docs/en/PLUGINS.md\">플러그인 API</a>로 직접 만들 수도 있습니다."
   },
   "footer": {
+    "privacy": "개인정보 보호",
+    "privacyHref": "https://www.pasquelin.com/en/privacy/",
+    "cookies": "쿠키",
     "docsFr": "문서 🇫🇷",
     "docsEn": "문서 🇬🇧",
     "plugins": "플러그인",

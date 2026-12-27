@@ -104,6 +104,9 @@
     "plugins": "İsteğe bağlı eklentiler — IGN Géoplateforme, Windy, iç mekân kat planları — <a href=\"https://github.com/pasquelin/plugingsMap3D\">ayrı bir depoda</a> yaşar; <a href=\"https://github.com/pasquelin/map3D/blob/main/docs/en/PLUGINS.md\">eklenti API’siyle</a> kendinizinkini de yazabilirsiniz."
   },
   "footer": {
+    "privacy": "Gizlilik",
+    "privacyHref": "https://www.pasquelin.com/en/privacy/",
+    "cookies": "Çerezler",
     "docsFr": "Belgeler 🇫🇷",
     "docsEn": "Belgeler 🇬🇧",
     "plugins": "Eklentiler",
