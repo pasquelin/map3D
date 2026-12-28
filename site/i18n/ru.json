@@ -104,6 +104,9 @@
     "plugins": "Дополнительные плагины — IGN Géoplateforme, Windy, планы помещений — живут в <a href=\"https://github.com/pasquelin/plugingsMap3D\">отдельном репозитории</a>, а свой можно написать через <a href=\"https://github.com/pasquelin/map3D/blob/main/docs/en/PLUGINS.md\">API плагинов</a>."
   },
   "footer": {
+    "privacy": "Конфиденциальность",
+    "privacyHref": "https://www.pasquelin.com/en/privacy/",
+    "cookies": "Файлы cookie",
     "docsFr": "Док. 🇫🇷",
     "docsEn": "Док. 🇬🇧",
     "plugins": "Плагины",

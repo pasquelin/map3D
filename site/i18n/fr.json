@@ -104,6 +104,9 @@
     "plugins": "Les plugins optionnels — IGN Géoplateforme, Windy, plans d'intérieur — vivent dans <a href=\"https://github.com/pasquelin/plugingsMap3D\">un dépôt séparé</a>, et vous pouvez écrire les vôtres avec l'<a href=\"https://github.com/pasquelin/map3D/blob/main/docs/fr/PLUGINS.md\">API plugin</a>."
   },
   "footer": {
+    "privacy": "Confidentialité",
+    "privacyHref": "https://www.pasquelin.com/fr/privacy/",
+    "cookies": "Cookies",
     "docsFr": "Docs 🇫🇷",
     "docsEn": "Docs 🇬🇧",
     "plugins": "Plugins",

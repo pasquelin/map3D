@@ -20,12 +20,8 @@
     <!-- Robots, Open Graph et Twitter : rendus par `site/build.mjs`, avec l'adresse de CETTE langue. -->
     {{seo}}
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
+    <!-- Polices servies par le site : rien n'est demandé à Google avant l'accord du visiteur. -->
+    <link rel="stylesheet" href="{{root}}assets/fonts/fonts.css" />
     <link rel="stylesheet" href="{{root}}styles.css" />
     <script type="application/ld+json">
       {{jsonld}}
@@ -323,6 +319,8 @@
         <a href="https://www.linkedin.com/in/alban-pasquelin/" target="_blank" rel="noopener">LinkedIn</a>
         <a href="https://github.com/pasquelin" target="_blank" rel="noopener">@pasquelin</a>
         <a href="{{footer.authorHref}}" rel="author">Alban Pasquelin</a>
+        <a href="{{footer.privacyHref}}">{{footer.privacy}}</a>
+        <button type="button" data-consent-settings>{{footer.cookies}}</button>
         <a href="https://github.com/pasquelin/map3D/blob/main/EULA.md">{{footer.eula}}</a>
         <a href="https://github.com/pasquelin/map3D/blob/main/THIRD-PARTY-NOTICES.md">{{footer.notices}}</a>
       </div>
