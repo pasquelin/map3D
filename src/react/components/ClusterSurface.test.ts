@@ -277,6 +277,20 @@ describe('ClusterSurface — pastille inséparable', () => {
   })
 
   // Sol à 80 m : la garde au sol arrête la caméra à 100 m, où 5 m restent regroupés.
+  it('sur un relief, le menu suit la pastille à la hauteur du sol', () => {
+    setup(15)
+    vi.spyOn(engine.projection, 'sampleGroundHeightCached').mockReturnValue(1000)
+    render([{ points: [marker('a'), marker('b')] }], { inseparable: 'list' })
+    engine.camera.jumpTo(PARIS, 1200)
+    engine.threeCamera.updateMatrixWorld()
+    fire(chip(), 'click')
+    engine.camera.jumpTo(north(50), 1200)
+    engine.threeCamera.updateMatrixWorld()
+    act(() => engine.listeners.forEach((fn) => fn()))
+    // 50 m vus à 200 m sur 800 px et 60° : ~173 px (30 px depuis l'ellipsoïde).
+    expect(shift()[1]).toBeGreaterThan(150)
+  })
+
   it('sur un relief, liste dès le premier clic', () => {
     setup(15)
     vi.spyOn(engine.projection, 'sampleGroundHeightCached').mockReturnValue(80)
@@ -295,6 +309,10 @@ describe('ClusterSurface — pastille inséparable', () => {
     fire(rows()[0]!, 'keydown', { key: 'ArrowDown' })
     expect(document.activeElement).toBe(rows()[1])
     fire(rows()[1]!, 'keydown', { key: 'Escape' })
+    expect(rows()).toEqual([])
+    expect(document.activeElement).toBe(chip())
+    fire(chip(), 'keydown', { key: 'Enter' })
+    fire(rows()[0]!, 'keydown', { key: 'Enter' })
     expect(rows()).toEqual([])
     expect(document.activeElement).toBe(chip())
   })

@@ -88,9 +88,9 @@ type Node = { cluster: ClusterInfo; members: ClusterEntry[] }
  */
 type OpenMenu = {
   key: string | number
-  /** Position de la pastille : le menu la suit quand la caméra bouge. */
-  position: LatLng
-  /** Projection de `position` au moment du clic, origine de ce suivi. */
+  /** Point au sol de la pastille : le menu le suit quand la caméra bouge. */
+  world: THREE.Vector3
+  /** Projection de `world` au moment du clic, origine de ce suivi. */
   from: ScreenPoint
   left: number
   top: number
@@ -600,10 +600,13 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
   }, [])
   // La pastille compte comme « dedans » : la recliquer referme son menu au lieu de le rouvrir.
   const chip = (menu && els.get(menu.key)?.closest<HTMLElement>('.m3d-marker-anchor')) ?? null
-  const dismissMenu = () => {
+  const returnFocus = () => {
     // Le menu détenait le focus (ouvert au clavier) : le rendre à la pastille, pas à la page.
     if (menuPanel.current?.contains(document.activeElement))
       chip?.querySelector<HTMLElement>('[role="button"]')?.focus()
+  }
+  const dismissMenu = () => {
+    returnFocus()
     setMenu(null)
   }
   useDismiss(menuPanel, menu !== null, dismissMenu, {
@@ -618,17 +621,16 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
   useEffect(() => {
     if (!menu) return
     const { projection: proj, threeCamera: cam } = engine
-    const world = proj.latLngToWorld(menu.position)
     const follow = () => {
       const anchor = menuAnchor.current
       if (!anchor) return
       proj.setViewDirection(cam)
       // Passée derrière la caméra, la pastille se projette en miroir : plus rien à suivre.
-      if (proj.isBehindCamera(world, cam.position)) {
+      if (proj.isBehindCamera(menu.world, cam.position)) {
         setMenu(null)
         return
       }
-      const to = proj.worldToScreen(world, cam)
+      const to = proj.worldToScreen(menu.world, cam)
       anchor.style.transform = `translate(${to.sx - menu.from.sx}px,${to.sy - menu.from.sy}px)`
     }
     follow()
@@ -648,10 +650,13 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
       const byKeyboard = !('clientX' in ev)
       // `currentTarget` n'est lu qu'au clavier : un tap sur le point au sol arrive de `window`.
       const box = byKeyboard ? ev.currentTarget.getBoundingClientRect() : null
+      const proj = engine.projection
+      // Hauteur réelle, celle où la couche pose la pastille (cf. `MarkerLayer.settle`).
+      const world = proj.latLngToWorld(position, undefined, proj.sampleGroundHeightCached(position) ?? 0)
       const at = {
         key,
-        position,
-        from: engine.projection.worldToScreen(engine.projection.latLngToWorld(position), engine.threeCamera),
+        world,
+        from: proj.worldToScreen(world, engine.threeCamera),
         left: (byKeyboard ? box!.left + box!.width / 2 : ev.clientX) - rect.left,
         top: (byKeyboard ? box!.top + box!.height / 2 : ev.clientY) - rect.top,
         byKeyboard,
@@ -689,7 +694,8 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
       const arrival = (zoom: number) => engine.camera.clampAltitude(position, altitudeForZoom(zoom))
       const above = (altitude: number) => altitude - (proj.sampleGroundHeightCached(position) ?? 0)
       const lowest = arrival(cap)
-      if (expansion <= cfg.maxZoom && expansion > Math.round(zoomForAltitude(above(lowest)))) return null
+      const level = engineRef.current?.levelAt(zoomForAltitude(above(lowest))) ?? 0
+      if (Number.isFinite(expansion) && expansion > level) return null
       // Altitude et non hauteur au sol : `recompute` regroupe les points sur l'ellipsoïde.
       const closest = metersPerPixelAt(lowest, cam.fov, proj.viewportSize.height)
       if (
@@ -733,7 +739,8 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
       )
       if (cfg.inseparable === 'list') {
         const leaves = leavesOf(members)
-        const zoom = separatingZoom(cluster.position, leaves, expansion, target)
+        // Pastille regroupée entre l'appui et le relâché : plus rien à lister, zoom ordinaire.
+        const zoom = leaves.length === 0 ? target : separatingZoom(cluster.position, leaves, expansion, target)
         if (zoom === null) {
           openMembers(key, cluster.position, leaves, ev)
           return
@@ -868,10 +875,13 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
           <div ref={menuAnchor} className="m3d-menu" style={{ inset: 0 }}>
             <ContextMenu
               // Un panneau neuf à chaque étape : placement et focus repartent de zéro.
-              key={menu.picked ? 'marker' : 'list'}
+              key={`${menu.key}:${menu.picked ? 'marker' : 'list'}`}
               items={menu.items}
               // Choisir une ligne vient peut-être d'ouvrir le menu du marker : ne fermer que celui-ci.
-              onClose={() => setMenu((cur) => (cur === menu ? null : cur))}
+              onClose={() => {
+                returnFocus()
+                setMenu((cur) => (cur === menu ? null : cur))
+              }}
               style={{ left: menu.left, top: menu.top }}
               panelRef={setMenuPanel}
               autoFocus={menu.byKeyboard}

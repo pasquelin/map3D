@@ -388,6 +388,7 @@ class ClusterEngine {
   constructor(options: ClusterOptions);
   load(markers: Iterable<MarkerData>, idOf?: (m: MarkerData) => string | number): void;
   expansionZoom(clusterId: number): number;
+  levelAt(zoom: number): number;
   leafMarkerIds(clusterId: number): (string | number)[];
   getClusters(bounds: Bounds, zoom: number): ClusterEntry[];
 }
