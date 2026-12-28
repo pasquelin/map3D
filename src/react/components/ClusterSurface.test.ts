@@ -60,7 +60,11 @@ function makeEngine(mode: 'orbit' | 'pedestrian') {
     tags: new TagFilter(),
     addLayer: vi.fn(),
     removeLayer: vi.fn(),
-    on: () => () => {},
+    listeners: new Set<() => void>(),
+    on(event: string, fn: () => void) {
+      if (event === 'camera') this.listeners.add(fn)
+      return () => this.listeners.delete(fn)
+    },
     getPedestrian: () => ({ mode, phase: 'active' }),
     getView: () => ({ zoom: zoomForAltitude(camera.getState().altitude) }),
   }
@@ -142,6 +146,12 @@ const fire = (el: Element, type: string, init: MouseEventInit & KeyboardEventIni
   })
 const chip = () => container.querySelector('[role="button"]:has(.m3d-cluster)')!
 const rows = () => [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+/** Déplacement (px) du menu ouvert depuis son point d'ouverture. */
+const shift = () =>
+  container
+    .querySelector<HTMLElement>('.m3d-menu')!
+    .style.transform.match(/-?[\d.]+(e-?\d+)?/g)!
+    .map(Number)
 const labels = () => rows().map((r) => r.querySelector('.m3d-menu-label')!.textContent)
 
 describe('ClusterSurface — pastille inséparable', () => {
@@ -205,6 +215,78 @@ describe('ClusterSurface — pastille inséparable', () => {
     }
   })
 
+  it('le menu suit la pastille quand la caméra bouge', () => {
+    setup(15)
+    render([{ points: [marker('a'), marker('b')] }], { inseparable: 'list' })
+    fire(chip(), 'click', { clientX: 120, clientY: 80 })
+    engine.camera.jumpTo(north(100), altitudeForZoom(15))
+    engine.threeCamera.updateMatrixWorld()
+    act(() => engine.listeners.forEach((fn) => fn()))
+    const [x, y] = shift()
+    expect(x).toBeCloseTo(0, 0)
+    expect(y).toBeGreaterThan(20)
+  })
+
+  it('le menu du marker choisi reste sur la pastille quand l’hôte recentre la carte', () => {
+    setup(15)
+    const onSelect = () => {
+      engine.camera.jumpTo(north(100), altitudeForZoom(15))
+      engine.threeCamera.updateMatrixWorld()
+    }
+    render([{ points: [marker('a'), marker('b')], onSelect, menu: () => [{ label: 'Ouvrir' }] }], {
+      inseparable: 'list',
+    })
+    fire(chip(), 'click', { clientX: 120, clientY: 80 })
+    fire(rows()[0]!, 'click')
+    expect(labels()).toEqual(['Ouvrir'])
+    expect(shift()[1]).toBeGreaterThan(20)
+  })
+
+  it('se ferme quand la pastille passe derrière la caméra', () => {
+    setup(15)
+    render([{ points: [marker('a'), marker('b')] }], { inseparable: 'list' })
+    fire(chip(), 'click')
+    engine.threeCamera.rotateX(Math.PI)
+    engine.threeCamera.updateMatrixWorld()
+    act(() => engine.listeners.forEach((fn) => fn()))
+    expect(rows()).toEqual([])
+  })
+
+  it('un second tap sur le point au sol referme la liste', () => {
+    setup(15)
+    render([{ points: [marker('a'), marker('b')] }], { inseparable: 'list' })
+    const dot = chip().closest('.m3d-marker-anchor')!.querySelector('.m3d-marker-dot')!
+    const tap = () => {
+      fire(dot, 'pointerdown')
+      fire(dot, 'pointerup')
+    }
+    tap()
+    expect(rows()).toHaveLength(2)
+    tap()
+    expect(rows()).toEqual([])
+  })
+
+  it('une touche Entrée maintenue ne choisit pas la première ligne', () => {
+    setup(15)
+    const onSelect = vi.fn()
+    render([{ points: [marker('a'), marker('b')], onSelect }], { inseparable: 'list' })
+    fire(chip(), 'keydown', { key: 'Enter' })
+    fire(rows()[0]!, 'keydown', { key: 'Enter', repeat: true })
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(rows()).toHaveLength(2)
+  })
+
+  // Sol à 80 m : la garde au sol arrête la caméra à 100 m, où 5 m restent regroupés.
+  it('sur un relief, liste dès le premier clic', () => {
+    setup(15)
+    vi.spyOn(engine.projection, 'sampleGroundHeightCached').mockReturnValue(80)
+    const fly = vi.spyOn(engine.camera, 'flyTo')
+    render([{ points: [marker('a'), marker('b', north(5))] }], { inseparable: 'list' })
+    fire(chip(), 'click')
+    expect(fly).not.toHaveBeenCalled()
+    expect(rows()).toHaveLength(2)
+  })
+
   it('au clavier, prend le focus à l’ouverture et le rend à la pastille', () => {
     setup(15)
     render([{ points: [marker('a'), marker('b')] }], { inseparable: 'list' })
@@ -237,6 +319,33 @@ describe('ClusterSurface — pastille inséparable', () => {
     expect(engine.markers.visualNodeOf('a')?.memberIds).toHaveLength(2)
     fire(chip(), 'click')
     expect(rows()).toHaveLength(2)
+  })
+
+  // Le rond du milieu retient ses deux voisins, pourtant assez loin l'un de l'autre au plus près.
+  it('trois markers en ligne : des zooms, puis la liste, jamais d’aller-retour', () => {
+    setup(15)
+    const fly = vi.spyOn(engine.camera, 'flyTo').mockImplementation((to) => {
+      engine.camera.jumpTo({ ...PARIS, ...to }, to.altitude!)
+      engine.threeCamera.updateMatrixWorld()
+    })
+    const points = [marker('m'), marker('n', north(4.5)), marker('s', north(-4.5))]
+    render([{ points }], { inseparable: 'list' })
+    for (let i = 0; i < 4 && rows().length === 0; i++) {
+      fire(chip(), 'click')
+      render([{ points: [...points] }], { inseparable: 'list' })
+    }
+    const altitudes = fly.mock.calls.map(([to]) => to.altitude!)
+    expect(altitudes).toEqual([...altitudes].sort((a, b) => b - a))
+    expect(rows()).toHaveLength(3)
+  })
+
+  it('un clic pour l’outil sélection referme la liste ouverte', () => {
+    setup(15)
+    render([{ points: [marker('a'), marker('b')] }], { inseparable: 'list' })
+    fire(chip(), 'click')
+    engine.selectables.consumer = { pick: vi.fn() } as unknown as typeof engine.selectables.consumer
+    fire(chip(), 'click')
+    expect(rows()).toEqual([])
   })
 
   it('au ras du sol, liste au lieu de zoomer', () => {

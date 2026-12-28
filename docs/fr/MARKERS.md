@@ -497,7 +497,8 @@ Un marker qui signale une personne à secourir ne doit jamais quitter sa vraie p
   s'il en a un.
 
 Le menu est celui des markers : flèches et Entrée au clavier, fermeture par Échap, par un clic
-ailleurs ou par la molette. Une longue liste passe en colonnes.
+ailleurs ou par la molette. Il suit la pastille quand la caméra bouge. Une longue liste passe en
+colonnes, sans défilement.
 
 ### Apparence
 

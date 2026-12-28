@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { type ClusterContributor, type ClusterPlacement, NO_PLACEMENT } from '../../core/ClusterRegistry'
+import type { PickModifiers } from '../../core/Selectables'
 import type { MarkerLayer as CoreMarkerLayer, OverlayItem } from '../../layers/MarkerLayer'
 import type { LatLng } from '../../shared'
 import { markerTags } from '../../data/types'
@@ -191,7 +192,7 @@ export const svgToDataUri = (svg: string): string =>
   svg.startsWith('data:') ? svg : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 
 /** Nom d'un marker en texte seul : son titre, à défaut son type — « alerte » vaut mieux que rien. */
-const markerName = <T,>(m: MarkerData<T>, typeLabel?: (type: string) => string): string =>
+export const markerName = <T,>(m: MarkerData<T>, typeLabel?: (type: string) => string): string =>
   m.title || (typeLabel?.(m.type) ?? m.type)
 
 /** Le marker se décrit-il lui-même (cf. `MarkerData.title` / `content`) ? */
@@ -393,9 +394,7 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
   }, [coreRef, signature])
 
   /** `activate` courant, lu par le contributeur ci-dessous qui survit à ses rendus. */
-  const activateRef = useRef<(marker: MarkerData<T>, ev: React.MouseEvent | React.KeyboardEvent) => MenuItem[]>(
-    () => [],
-  )
+  const activateRef = useRef<(marker: MarkerData<T>, ev: PickModifiers) => MenuItem[]>(() => [])
 
   // Contribution au regroupement COMMUN de la carte. La couche donne ses points et
   // pose ce que la surface lui rend : elle ne sait rien des pastilles, ni des autres
@@ -564,7 +563,7 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
   const activate = useCallback(
     // `ev` peut venir du clavier (`role="button"` : Entrée/Espace) : seuls les
     // modificateurs sont lus, et un événement clavier les porte aussi.
-    (marker: MarkerData<T>, ev: React.MouseEvent | React.KeyboardEvent): MenuItem[] => {
+    (marker: MarkerData<T>, ev: PickModifiers): MenuItem[] => {
       // Premier clic sur un marker `new` : le sonar s'éteint (vu), quel que soit
       // le comportement déclenché ensuite (sélection, menu…).
       if (marker.new) {

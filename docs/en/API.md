@@ -1819,7 +1819,7 @@ type ClusterRow = {
   avatar?: string;
   icon?: string;
   color: string;
-  activate(ev: ReactMouseEvent | ReactKeyboardEvent): MenuItem[];
+  activate(modifiers: PickModifiers): MenuItem[];
 };
 
 type ClusterSurfaceProps = {

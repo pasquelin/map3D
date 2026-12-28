@@ -15,6 +15,11 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 - `<ContextMenu autoFocus>` : focus sur la première entrée, pour un menu ouvert au clavier.
 - `Camera.clampAltitude` est publique.
 
+### Corrigé
+
+- **Menus au clavier** : une touche Entrée ou Espace maintenue ne choisit plus d'entrée.
+- **Marker au titre vide** : un lecteur d'écran annonce son type.
+
 ## [0.11.2] — 2026-12-25
 
 ### Corrigé

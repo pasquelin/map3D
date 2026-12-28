@@ -12,7 +12,7 @@ import {
 import { createPortal } from 'react-dom'
 import type { ClusterContributor, ClusterPoint } from '../../core/ClusterRegistry'
 import { WORLD_BOUNDS } from '../../core/bounds'
-import { metersPerPixelAt } from '../../core/math'
+import { metersPerPixelAt, zoomForAltitude } from '../../core/math'
 import { altitudeForZoom } from '../../core/MapEngine'
 import type { VisualNode } from '../../core/MarkerQuery'
 import * as THREE from 'three'
@@ -39,7 +39,7 @@ import { LEADER_LIFT_PX } from '../../style/css/markers'
 import { ContextMenu, type MenuItem } from './ContextMenu'
 import { DefaultCluster, defaultClusterRadius } from './DefaultCluster'
 import { hasTipContent, MarkerTip } from './MarkerTip'
-import { svgToDataUri } from './MarkerLayer'
+import { markerName, svgToDataUri } from './MarkerLayer'
 import { MarkerContent } from './MarkerContent'
 import { Swatch } from './Swatch'
 import { useDismiss } from './useDismiss'
@@ -88,6 +88,10 @@ type Node = { cluster: ClusterInfo; members: ClusterEntry[] }
  */
 type OpenMenu = {
   key: string | number
+  /** Position de la pastille : le menu la suit quand la caméra bouge. */
+  position: LatLng
+  /** Projection de `position` au moment du clic, origine de ce suivi. */
+  from: ScreenPoint
   left: number
   top: number
   items: MenuItem[]
@@ -590,12 +594,13 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
   )
 
   const menuPanel = useRef<HTMLElement | null>(null)
+  const menuAnchor = useRef<HTMLDivElement | null>(null)
   const setMenuPanel = useCallback((el: HTMLElement | null) => {
     menuPanel.current = el
   }, [])
   // La pastille compte comme « dedans » : la recliquer referme son menu au lieu de le rouvrir.
+  const chip = (menu && els.get(menu.key)?.closest<HTMLElement>('.m3d-marker-anchor')) ?? null
   const dismissMenu = () => {
-    const chip = menu && els.get(menu.key)
     // Le menu détenait le focus (ouvert au clavier) : le rendre à la pastille, pas à la page.
     if (menuPanel.current?.contains(document.activeElement))
       chip?.querySelector<HTMLElement>('[role="button"]')?.focus()
@@ -604,12 +609,40 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
   useDismiss(menuPanel, menu !== null, dismissMenu, {
     wheel: true,
     captureEscape: true,
-    also: () => [menu && els.get(menu.key)],
+    also: () => [chip],
   })
+
+  // Choisir une ligne peut déplacer la caméra (l'hôte centre l'alerte) : le menu garde son
+  // écart à la pastille, comme celui d'un marker posé. `transform` d'un ancêtre, et non `left` :
+  // c'est lui que `useNudgeInside` surveille pour garder le panneau dans la carte.
+  useEffect(() => {
+    if (!menu) return
+    const { projection: proj, threeCamera: cam } = engine
+    const world = proj.latLngToWorld(menu.position)
+    const follow = () => {
+      const anchor = menuAnchor.current
+      if (!anchor) return
+      proj.setViewDirection(cam)
+      // Passée derrière la caméra, la pastille se projette en miroir : plus rien à suivre.
+      if (proj.isBehindCamera(world, cam.position)) {
+        setMenu(null)
+        return
+      }
+      const to = proj.worldToScreen(world, cam)
+      anchor.style.transform = `translate(${to.sx - menu.from.sx}px,${to.sy - menu.from.sy}px)`
+    }
+    follow()
+    return engine.on('camera', follow)
+  }, [engine, menu])
 
   /** Ouvre la liste des markers d'une pastille, au point du clic. */
   const openMembers = useCallback(
-    (key: string | number, members: readonly ClusterPoint[], ev: ReactMouseEvent | ReactKeyboardEvent) => {
+    (
+      key: string | number,
+      position: LatLng,
+      members: readonly ClusterPoint[],
+      ev: ReactMouseEvent | ReactKeyboardEvent,
+    ) => {
       const rect = root?.getBoundingClientRect()
       if (!rect) return
       const byKeyboard = !('clientX' in ev)
@@ -617,13 +650,15 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
       const box = byKeyboard ? ev.currentTarget.getBoundingClientRect() : null
       const at = {
         key,
+        position,
+        from: engine.projection.worldToScreen(engine.projection.latLngToWorld(position), engine.threeCamera),
         left: (byKeyboard ? box!.left + box!.width / 2 : ev.clientX) - rect.left,
         top: (byKeyboard ? box!.top + box!.height / 2 : ev.clientY) - rect.top,
         byKeyboard,
       }
       const items = members.map(({ marker, owner }): MenuItem => {
         const row = owner.row?.(marker)
-        if (!row) return { label: marker.title || marker.type, disabled: true }
+        if (!row) return { label: markerName(marker), disabled: true }
         const { avatar, icon, color } = row
         return {
           label: row.label,
@@ -637,24 +672,26 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
       })
       setMenu((cur) => (cur?.key === key ? null : { ...at, items, picked: false }))
     },
-    [root],
+    [engine, root],
   )
 
   /**
    * Zoom qui rapproche de l'éclatement d'une pastille, ou `null` quand aucun zoom ne la
-   * sépare — l'hôte a alors demandé une liste (`clustering.inseparable: 'list'`).
+   * sépare. `first` est le zoom ordinaire du clic, essayé d'abord — l'hôte a alors demandé une liste (`clustering.inseparable: 'list'`).
    */
   const separatingZoom = useCallback(
-    (position: LatLng, leaves: readonly ClusterPoint[], expansion: number): number | null => {
-      const { clustering: cfg, config: c, grounded: atGround } = latest.current
+    (position: LatLng, leaves: readonly ClusterPoint[], expansion: number, first: number): number | null => {
+      const { clustering: cfg, grounded: atGround } = latest.current
       const cap = cfg.spiderfyZoom
-      const known = expansion <= cfg.maxZoom
       // Au ras du sol, le regroupement vient de la distance à l'œil : zoomer n'y change rien.
-      if (atGround || (known && expansion > Math.round(cap))) return null
+      if (atGround) return null
       const { projection: proj, threeCamera: cam } = engine
       const arrival = (zoom: number) => engine.camera.clampAltitude(position, altitudeForZoom(zoom))
       const above = (altitude: number) => altitude - (proj.sampleGroundHeightCached(position) ?? 0)
-      const closest = metersPerPixelAt(above(arrival(cap)), cam.fov, proj.viewportSize.height)
+      const lowest = arrival(cap)
+      if (expansion <= cfg.maxZoom && expansion > Math.round(zoomForAltitude(above(lowest)))) return null
+      // Altitude et non hauteur au sol : `recompute` regroupe les points sur l'ellipsoïde.
+      const closest = metersPerPixelAt(lowest, cam.fov, proj.viewportSize.height)
       if (
         fitsOneCluster(
           leaves.map((p) => p.marker.position),
@@ -663,13 +700,10 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
         )
       )
         return null
-      const steps = known ? [Math.min(expansion + c.interaction.clusterOpenZoom.expansion, cap), cap] : [cap]
-      const next = steps.find((zoom) => {
-        const altitude = arrival(zoom)
-        const target = proj.latLngToWorld(position, undefined, altitude)
-        return cam.position.distanceTo(target) > above(altitude) * ARRIVED_RATIO
-      })
-      return next ?? null
+      const eye = cam.position.distanceTo(proj.latLngToWorld(position, undefined, lowest))
+      if (eye < above(lowest) * ARRIVED_RATIO) return null
+      // Le premier palier ne vaut que s'il rapproche : sinon les deux se renverraient la caméra.
+      return engine.camera.getState().altitude > arrival(first) * (1 + ARRIVED_RATIO) ? first : cap
     },
     [engine],
   )
@@ -684,6 +718,7 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
     (key: string | number, cluster: ClusterInfo, ev: ReactMouseEvent | ReactKeyboardEvent) => {
       const consumer = engine.selectables.consumer
       if (consumer) {
+        setMenu(null)
         consumer.pick(String(key), ev)
         return
       }
@@ -698,12 +733,13 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
       )
       if (cfg.inseparable === 'list') {
         const leaves = leavesOf(members)
-        const zoom = separatingZoom(cluster.position, leaves, expansion)
+        const zoom = separatingZoom(cluster.position, leaves, expansion, target)
         if (zoom === null) {
-          openMembers(key, leaves, ev)
+          openMembers(key, cluster.position, leaves, ev)
           return
         }
         target = zoom
+        setMenu(null)
       }
       engine.camera.flyTo(
         { lat: cluster.position.lat, lng: cluster.position.lng, altitude: altitudeForZoom(target) },
@@ -829,16 +865,18 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
       {menu &&
         root &&
         createPortal(
-          <ContextMenu
-            // Un panneau neuf à chaque étape : placement et focus repartent de zéro.
-            key={menu.picked ? 'marker' : 'list'}
-            items={menu.items}
-            // Choisir une ligne vient peut-être d'ouvrir le menu du marker : ne fermer que celui-ci.
-            onClose={() => setMenu((cur) => (cur === menu ? null : cur))}
-            style={{ left: menu.left, top: menu.top }}
-            panelRef={setMenuPanel}
-            autoFocus={menu.byKeyboard}
-          />,
+          <div ref={menuAnchor} className="m3d-menu" style={{ inset: 0 }}>
+            <ContextMenu
+              // Un panneau neuf à chaque étape : placement et focus repartent de zéro.
+              key={menu.picked ? 'marker' : 'list'}
+              items={menu.items}
+              // Choisir une ligne vient peut-être d'ouvrir le menu du marker : ne fermer que celui-ci.
+              onClose={() => setMenu((cur) => (cur === menu ? null : cur))}
+              style={{ left: menu.left, top: menu.top }}
+              panelRef={setMenuPanel}
+              autoFocus={menu.byKeyboard}
+            />
+          </div>,
           root,
         )}
     </>

@@ -1,8 +1,8 @@
-import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
 import type { MarkerData } from '../data/types'
 import type { MenuItem } from '../react/components/ContextMenu'
 import type { LatLng } from '../shared'
 import { ProviderRegistry } from './ProviderRegistry'
+import type { PickModifiers } from './Selectables'
 
 /**
  * Un point contribué au regroupement commun, muni d'une clé UNIQUE à l'échelle de
@@ -59,7 +59,7 @@ export type ClusterRow = {
    * la surface ouvre à la place de la liste — la couche ne pose pas ce marker, elle n'a
    * donc aucun nœud où l'accrocher. Tableau vide : rien à ouvrir.
    */
-  activate(ev: ReactMouseEvent | ReactKeyboardEvent): MenuItem[]
+  activate(modifiers: PickModifiers): MenuItem[]
 }
 
 /**

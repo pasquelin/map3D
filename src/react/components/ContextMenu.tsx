@@ -167,6 +167,8 @@ function MenuLevel({ items, onClose, onExit, autoFocus }: LevelProps) {
       case 'Enter':
       case ' ':
         e.preventDefault()
+        // Touche encore enfoncée depuis l'ouverture du menu : ce n'est pas un choix.
+        if (e.repeat) break
         if (hasChildren(it)) {
           openChildren(i, it, true)
           break

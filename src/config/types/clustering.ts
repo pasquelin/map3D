@@ -18,7 +18,8 @@ export type ClusteringConfig = {
   levelQuantization: number
   /**
    * Zoom le plus proche qu'un clic sur une pastille atteint. Un cluster inséparable
-   * (points confondus) y éclate en éventail, ou s'ouvre en liste (cf. `inseparable`) — le zoom max UTILE de la caméra, au-delà duquel elle entre
+   * (points confondus) y éclate en éventail, ou s'ouvre en liste (cf. `inseparable`).
+   * C'est le zoom max UTILE de la caméra, au-delà duquel elle entre
    * dans le bâti 3D. `19` ≈ 76 m d'altitude.
    */
   spiderfyZoom: number

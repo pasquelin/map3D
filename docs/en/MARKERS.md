@@ -495,7 +495,8 @@ A marker that shows a person to rescue must never leave its true position.
   it has one.
 
 The menu is the markers' own: arrows and Enter on the keyboard, closed by Escape, by a click
-elsewhere or by the wheel. A long list wraps into columns.
+elsewhere or by the wheel. It follows the chip when the camera moves. A long list wraps into
+columns, without scrolling.
 
 ### Appearance
 
