@@ -184,7 +184,8 @@ export function MarkerContent<T>({
         // mais les deux sont attendus sur `role="button"`.
         if (e.key !== 'Enter' && e.key !== ' ') return
         e.preventDefault()
-        onClick(e)
+        // Touche maintenue depuis un menu qui vient de rendre le focus : pas un nouveau clic.
+        if (!e.repeat) onClick(e)
       }}
       onPointerEnter={onHoverEnter}
       onPointerLeave={onHoverLeave}

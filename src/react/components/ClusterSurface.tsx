@@ -601,9 +601,10 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
   // La pastille compte comme « dedans » : la recliquer referme son menu au lieu de le rouvrir.
   const chip = (menu && els.get(menu.key)?.closest<HTMLElement>('.m3d-marker-anchor')) ?? null
   const returnFocus = () => {
-    // Le menu détenait le focus (ouvert au clavier) : le rendre à la pastille, pas à la page.
-    if (menuPanel.current?.contains(document.activeElement))
-      chip?.querySelector<HTMLElement>('[role="button"]')?.focus()
+    // Ouvert au clavier, il détient le focus : le rendre à la pastille, pas à la page. À la
+    // souris, ce focus ferait surgir l'infobulle de la pastille.
+    if (menu?.byKeyboard && menuPanel.current?.contains(document.activeElement))
+      chip?.querySelector<HTMLElement>('[role="button"]')?.focus({ preventScroll: true })
   }
   const dismissMenu = () => {
     returnFocus()

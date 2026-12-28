@@ -315,6 +315,12 @@ describe('ClusterSurface — pastille inséparable', () => {
     fire(rows()[0]!, 'keydown', { key: 'Enter' })
     expect(rows()).toEqual([])
     expect(document.activeElement).toBe(chip())
+    fire(chip(), 'keydown', { key: 'Enter', repeat: true })
+    expect(rows()).toEqual([])
+    fire(chip(), 'click')
+    act(() => rows()[0]!.focus())
+    fire(rows()[0]!, 'click')
+    expect(document.activeElement).not.toBe(chip())
   })
 
   // 200 m : séparables. 2 m : jamais, le zoom maximal en montre toujours moins que le rayon.
