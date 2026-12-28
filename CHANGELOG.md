@@ -6,6 +6,15 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+### Ajouté
+
+- **Liste des markers superposés** : `config.clustering.inseparable: 'list'`. Les markers qu'aucun zoom ne sépare
+  restent à leur vraie position, et le clic sur leur pastille ouvre un menu qui les liste. Choisir une ligne agit
+  comme un clic sur ce marker : même `onSelect`, même `menu`. Le défaut, `'spiderfy'`, garde l'éventail.
+  Une couche écrite à la main fournit sa ligne par `ClusterContributor.row` (facultatif).
+- `<ContextMenu autoFocus>` : focus sur la première entrée, pour un menu ouvert au clavier.
+- `Camera.clampAltitude` est publique.
+
 ## [0.11.2] — 2026-12-25
 
 ### Corrigé

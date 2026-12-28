@@ -190,6 +190,10 @@ export type MarkerLayerProps<T> = {
 export const svgToDataUri = (svg: string): string =>
   svg.startsWith('data:') ? svg : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 
+/** Nom d'un marker en texte seul : son titre, à défaut son type — « alerte » vaut mieux que rien. */
+const markerName = <T,>(m: MarkerData<T>, typeLabel?: (type: string) => string): string =>
+  m.title || (typeLabel?.(m.type) ?? m.type)
+
 /** Le marker se décrit-il lui-même (cf. `MarkerData.title` / `content`) ? */
 const hasOwnTip = <T,>(m: MarkerData<T>): boolean => m.title != null || m.content != null
 
@@ -309,6 +313,7 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
     ringSize,
     avatarRing,
     onSelect: props.onSelect,
+    icon: props.icon,
     menu: props.menu,
     typeLabel: props.typeLabel,
     // Via ref : le portail est mémoïsé, un handler redéfini à chaque rendu ne doit
@@ -387,6 +392,11 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
     signature.end()
   }, [coreRef, signature])
 
+  /** `activate` courant, lu par le contributeur ci-dessous qui survit à ses rendus. */
+  const activateRef = useRef<(marker: MarkerData<T>, ev: React.MouseEvent | React.KeyboardEvent) => MenuItem[]>(
+    () => [],
+  )
+
   // Contribution au regroupement COMMUN de la carte. La couche donne ses points et
   // pose ce que la surface lui rend : elle ne sait rien des pastilles, ni des autres
   // couches. `cluster: { enabled: false }` l'en sort — ses markers restent alors
@@ -408,6 +418,21 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
       place: (placement) => {
         placementRef.current = placement
         recompute()
+      },
+      row: (m) => {
+        const marker = m as MarkerData<T>
+        const { icon, typeLabel, theme: th } = latest.current
+        return {
+          label: markerName(marker, typeLabel),
+          avatar: marker.avatar,
+          icon: icon ? svgToDataUri(icon(marker)) : marker.icon,
+          color: markerColorOf(th, marker.type).base,
+          // Relu par id : la liste reste ouverte pendant que les données vivent.
+          activate: (ev) => {
+            const current = pointsByIdRef.current.get(latest.current.getId(marker))
+            return current ? activateRef.current(current, ev) : []
+          },
+        }
       },
     }
     return engine.clusters.register(contributor)
@@ -535,10 +560,11 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
     })
   }, [engine, openMenu, closeMenu])
 
-  const handleClick = useCallback(
+  /** Effet d'un clic sur un marker, posé ou choisi dans la liste d'une pastille ; rend son menu. */
+  const activate = useCallback(
     // `ev` peut venir du clavier (`role="button"` : Entrée/Espace) : seuls les
     // modificateurs sont lus, et un événement clavier les porte aussi.
-    (id: string | number, marker: MarkerData<T>, ev: React.MouseEvent | React.KeyboardEvent) => {
+    (marker: MarkerData<T>, ev: React.MouseEvent | React.KeyboardEvent): MenuItem[] => {
       // Premier clic sur un marker `new` : le sonar s'éteint (vu), quel que soit
       // le comportement déclenché ensuite (sélection, menu…).
       if (marker.new) {
@@ -551,16 +577,23 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
       const consumer = engine.selectables.consumer
       if (consumer) {
         consumer.pick(latest.current.getId(marker), ev)
-        return
+        return []
       }
       // Le clic = ACTIONS uniquement (sélection hôte, menu contextuel) —
       // l'information vit dans l'infobulle au survol.
       props.onSelect?.(marker)
-      const menuItems = props.menu?.(marker)
-      if (menuItems && menuItems.length > 0) setOpenMenu((cur) => (cur === id ? null : id))
+      return props.menu?.(marker) ?? []
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [engine, props.onSelect, props.menu],
+  )
+  activateRef.current = activate
+
+  const handleClick = useCallback(
+    (id: string | number, marker: MarkerData<T>, ev: React.MouseEvent | React.KeyboardEvent) => {
+      if (activate(marker, ev).length > 0) setOpenMenu((cur) => (cur === id ? null : id))
+    },
+    [activate],
   )
 
   // Data-URI d'icône par marker (clé = identité de l'objet, invalidé quand la
@@ -662,9 +695,7 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
               nodeKey={id}
               markerData={marker}
               ghost={content}
-              // Le titre métier, seul texte que porte un marker. À défaut, son type :
-              // « alerte » vaut mieux que rien annoncé du tout.
-              label={marker.title ?? props.typeLabel?.(marker.type) ?? marker.type}
+              label={markerName(marker, props.typeLabel)}
               onClick={(e) => handleClick(id, marker, e)}
               onHoverEnter={hoverable ? () => setHoverId(id) : undefined}
               onHoverLeave={hoverable ? () => setHoverId((cur) => (cur === id ? null : cur)) : undefined}

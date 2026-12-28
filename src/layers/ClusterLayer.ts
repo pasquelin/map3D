@@ -2,9 +2,11 @@ import { defaultConfig } from '../config/defaultConfig'
 import type { InteractionConfig } from '../config/types'
 import Supercluster from 'supercluster'
 import type { Bounds, LatLng } from '../shared'
+import { boundsOfLatLngs } from '../core/bounds'
 import { offsetLatLng } from '../core/geodesy'
 import { clamp, metersPerPixelAtZoom, RAD2DEG } from '../core/math'
 import type { MarkerData } from '../data/types'
+import { haversineMeters } from '../relations/core/geo'
 
 export type ClusterInfo = {
   total: number
@@ -23,6 +25,17 @@ export function clusterInfoFromCounts(counts: Record<string, number>, position: 
   const total = Object.values(counts).reduce((s, n) => s + n, 0)
   const types = Object.keys(counts).sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0))
   return { total, counts, types, position }
+}
+
+/**
+ * Ces points tiennent-ils tous dans un même disque de regroupement, vus du dessus à cette
+ * résolution ? La diagonale du cadre majore toutes les distances : `true` est une certitude.
+ */
+export function fitsOneCluster(points: Iterable<LatLng>, radiusPx: number, metersPerPixel: number): boolean {
+  const b = boundsOfLatLngs(points)
+  if (!b) return true
+  const diagonal = haversineMeters({ lat: b.north, lng: b.west }, { lat: b.south, lng: b.east })
+  return diagonal < radiusPx * metersPerPixel
 }
 
 export type ClusterEntry =

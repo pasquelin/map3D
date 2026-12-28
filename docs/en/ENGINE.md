@@ -308,12 +308,16 @@ type ClusterContributor = {
   points(): readonly MarkerData[]          // what the layer would display
   idOf(m: MarkerData): string | number     // its key, as the layer sees it
   place(placement: ClusterPlacement): void // what it must place, and where
+  row?(m: MarkerData): ClusterRow          // its row in a chip's list, and its click
 }
 ```
 
 The contract is two gestures: the layer **gives** its points, and **places** what the
 surface hands back (`absorbed`: aggregated into a chip, not to be placed; `moved`:
 detached by the fan-out). It knows neither the other layers nor the chips.
+
+`row` is only used with `clustering.inseparable: 'list'`. Without it, the point is listed by
+its title, with no action.
 
 `key` prefixes the registry's uids: two layers may carry the same business id, and a rank
 assigned at registration would change on every remount — hence every uid, the index's leaf

@@ -313,7 +313,7 @@ export { useZoomGate } from './react/hooks/useZoomGate'
 /** Surface de regroupement commune — montée par `<Map cluster>`. */
 export { ClusterSurface } from './react/components/ClusterSurface'
 export type { ClusterChrome, ClusterSurfaceProps } from './react/components/ClusterSurface'
-export type { ClusterContributor, ClusterPlacement, ClusterPoint } from './core/ClusterRegistry'
+export type { ClusterContributor, ClusterPlacement, ClusterPoint, ClusterRow } from './core/ClusterRegistry'
 export { useLiveData } from './react/hooks/useLiveData'
 export { useDrawing } from './react/hooks/useDrawing'
 export { useLens } from './react/hooks/useLens'

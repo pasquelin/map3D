@@ -309,12 +309,16 @@ type ClusterContributor = {
   points(): readonly MarkerData[]          // ce que la couche afficherait
   idOf(m: MarkerData): string | number     // sa clé, telle que la couche la voit
   place(placement: ClusterPlacement): void // ce qu'elle doit poser, et où
+  row?(m: MarkerData): ClusterRow          // sa ligne dans la liste d'une pastille, et son clic
 }
 ```
 
 Le contrat tient en deux gestes : la couche **donne** ses points, et **pose** ce que la
 surface lui rend (`absorbed` : agrégés dans une pastille, à ne pas poser ; `moved` :
 décollés par l'éventail). Elle ne connaît ni les autres couches, ni les pastilles.
+
+`row` ne sert qu'avec `clustering.inseparable: 'list'`. Sans elle, le point est listé par son
+titre, sans action.
 
 `key` préfixe les uid du registre : deux couches peuvent porter le même id métier, et un
 rang attribué à l'inscription changerait à chaque remontage — donc tous les uid, le cache

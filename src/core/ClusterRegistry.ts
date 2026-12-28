@@ -1,4 +1,6 @@
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
 import type { MarkerData } from '../data/types'
+import type { MenuItem } from '../react/components/ContextMenu'
 import type { LatLng } from '../shared'
 import { ProviderRegistry } from './ProviderRegistry'
 
@@ -43,6 +45,23 @@ function samePlacement(a: ClusterPlacement, b: ClusterPlacement): boolean {
   return true
 }
 
+/** Un marker, tel que sa couche le présente dans la liste d'une pastille inséparable. */
+export type ClusterRow = {
+  label: string
+  /** Photo, prioritaire sur `icon`. */
+  avatar?: string
+  /** Icône (URL ou data-URI). */
+  icon?: string
+  /** Couleur du type : cercle de l'icône, ou pastille quand il n'y a pas d'image. */
+  color: string
+  /**
+   * Rejoue le clic sur ce marker : mêmes rappels de l'hôte. Rend le menu du marker, que
+   * la surface ouvre à la place de la liste — la couche ne pose pas ce marker, elle n'a
+   * donc aucun nœud où l'accrocher. Tableau vide : rien à ouvrir.
+   */
+  activate(ev: ReactMouseEvent | ReactKeyboardEvent): MenuItem[]
+}
+
 /**
  * Une couche qui participe au regroupement commun.
  *
@@ -67,6 +86,11 @@ export type ClusterContributor = {
   idOf(m: MarkerData): string | number
   /** Applique le placement décidé. Appelé hors cycle React — passer par des refs. */
   place(placement: ClusterPlacement): void
+  /**
+   * Ligne d'un point dans la liste d'une pastille (`clustering.inseparable: 'list'`).
+   * Absente, le point est listé par son titre, sans action.
+   */
+  row?(m: MarkerData): ClusterRow
 }
 
 /**

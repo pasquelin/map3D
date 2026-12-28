@@ -438,7 +438,7 @@ placed symbols group together, and the pie chart mixes their types.
 
 | Where | What |
 |---|---|
-| `config.clustering` | the algorithm: `radius` (screen px), `minPoints`, `maxZoom`, `spiderfyZoom` |
+| `config.clustering` | the algorithm: `radius` (screen px), `minPoints`, `maxZoom`, `spiderfyZoom`, `inseparable` (fan or list) |
 | `<Map cluster>` | the appearance: `icon`, `typeIcon`, `typeLabel`, `tooltip`, `size` — `false` turns grouping off |
 | `<MarkerLayer cluster={{ enabled: false }}>` | takes ONE layer out of the grouping (a tracking point you always want to see on its own) |
 
@@ -476,6 +476,26 @@ markers from several layers, so nothing guarantees a common `data`.
    fog. A DOM overlay keeps its screen size whatever the distance: without this bound,
    alerts from a city 700 km away lined up on the horizon at the same size as those across
    the street.
+
+### A list instead of the fan
+
+A marker that shows a person to rescue must never leave its true position.
+`inseparable: 'list'` turns the fan off:
+
+```tsx
+<Map config={{ clustering: { inseparable: 'list' } }} />
+```
+
+- A chip that zooming can open keeps its zoom on click.
+- When no zoom can separate it (coincident points, `spiderfyZoom` reached, ground-level
+  view), the click opens, at the same spot, a menu with one marker per row.
+- A row shows the layer's icon (`icon`, or `avatar`) and `MarkerData.title`. Without a title it
+  shows `typeLabel(type)`, then the type. Without an icon it shows the type colour.
+- Picking a row acts like a click on that marker: its layer's `onSelect`, then its `menu` if
+  it has one.
+
+The menu is the markers' own: arrows and Enter on the keyboard, closed by Escape, by a click
+elsewhere or by the wheel. A long list wraps into columns.
 
 ### Appearance
 

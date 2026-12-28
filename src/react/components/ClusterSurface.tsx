@@ -12,6 +12,7 @@ import {
 import { createPortal } from 'react-dom'
 import type { ClusterContributor, ClusterPoint } from '../../core/ClusterRegistry'
 import { WORLD_BOUNDS } from '../../core/bounds'
+import { metersPerPixelAt } from '../../core/math'
 import { altitudeForZoom } from '../../core/MapEngine'
 import type { VisualNode } from '../../core/MarkerQuery'
 import * as THREE from 'three'
@@ -24,6 +25,7 @@ import {
   type ClusterEntry,
   type ClusterInfo,
   clusterInfoFromCounts,
+  fitsOneCluster,
   spiderfyLayout,
 } from '../../layers/ClusterLayer'
 import type { MarkerData } from '../../data/types'
@@ -34,10 +36,13 @@ import { useEntriesSignature } from '../hooks/useEntriesSignature'
 import { useOverlayLayer } from '../hooks/useOverlayLayer'
 import { useGroundedView } from '../hooks/usePedestrian'
 import { LEADER_LIFT_PX } from '../../style/css/markers'
+import { ContextMenu, type MenuItem } from './ContextMenu'
 import { DefaultCluster, defaultClusterRadius } from './DefaultCluster'
 import { hasTipContent, MarkerTip } from './MarkerTip'
 import { svgToDataUri } from './MarkerLayer'
 import { MarkerContent } from './MarkerContent'
+import { Swatch } from './Swatch'
+import { useDismiss } from './useDismiss'
 
 // Scratch de projection des pastilles pour le registre de sélection (chemin froid,
 // synchrone) : réutilisés à travers tout le module, jamais aliasés entre deux lectures.
@@ -78,6 +83,22 @@ export type ClusterSurfaceProps = {
 type Node = { cluster: ClusterInfo; members: ClusterEntry[] }
 
 /**
+ * Menu ouvert sur une pastille inséparable, en px conteneur : la liste de ses markers, puis
+ * le menu du marker choisi (`picked`).
+ */
+type OpenMenu = {
+  key: string | number
+  left: number
+  top: number
+  items: MenuItem[]
+  byKeyboard: boolean
+  picked: boolean
+}
+
+/** Écart à l'arrivée, en part de l'altitude visée, sous lequel un vol n'apporte plus rien. */
+const ARRIVED_RATIO = 0.05
+
+/**
  * Surface de regroupement de la carte.
  *
  * **Un cluster est une propriété de la CARTE, pas d'une couche.** Tant que chaque
@@ -92,7 +113,8 @@ type Node = { cluster: ClusterInfo; members: ClusterEntry[] }
  * pastille.
  */
 export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfaceProps) {
-  const { engine, theme } = useMapContext()
+  const { engine, theme, overlay } = useMapContext()
+  const root = overlay.parentElement
   const config = useConfig()
   const labels = useLabels()
   const clustering = config.clustering
@@ -122,6 +144,7 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
 
   const [hoverId, setHoverId] = useState<string | number | null>(null)
   const [hoverSegment, setHoverSegment] = useState<string | null>(null)
+  const [menu, setMenu] = useState<OpenMenu | null>(null)
   // Clés (String) des pastilles sélectionnées — alimente la silhouette d'union de
   // l'overlay (`selectedContours` ci-dessous), plus aucun anneau CSS. En REF, pas en
   // state : le pointillé est peint par la passe projection de `SelectionOverlay`, pas
@@ -313,7 +336,10 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
 
       const spiderfy = latest.current.config.interaction.spiderfy
       // Jamais au ras du sol : l'éventail y écarterait de quelques centimètres (cf. `grounded`).
-      const explode = !atGround && view.zoom >= latest.current.clustering.maxZoom - spiderfy.zoomEpsilon
+      const explode =
+        !atGround &&
+        latest.current.clustering.inseparable === 'spiderfy' &&
+        view.zoom >= latest.current.clustering.maxZoom - spiderfy.zoomEpsilon
       for (const bin of bins) {
         const solo = bin.members.length === 1 ? bin.members[0]! : null
         // Un marker seul dans son disque n'est PAS un regroupement : sa couche le pose
@@ -563,11 +589,97 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
     [leavesOf],
   )
 
+  const menuPanel = useRef<HTMLElement | null>(null)
+  const setMenuPanel = useCallback((el: HTMLElement | null) => {
+    menuPanel.current = el
+  }, [])
+  // La pastille compte comme « dedans » : la recliquer referme son menu au lieu de le rouvrir.
+  const dismissMenu = () => {
+    const chip = menu && els.get(menu.key)
+    // Le menu détenait le focus (ouvert au clavier) : le rendre à la pastille, pas à la page.
+    if (menuPanel.current?.contains(document.activeElement))
+      chip?.querySelector<HTMLElement>('[role="button"]')?.focus()
+    setMenu(null)
+  }
+  useDismiss(menuPanel, menu !== null, dismissMenu, {
+    wheel: true,
+    captureEscape: true,
+    also: () => [menu && els.get(menu.key)],
+  })
+
+  /** Ouvre la liste des markers d'une pastille, au point du clic. */
+  const openMembers = useCallback(
+    (key: string | number, members: readonly ClusterPoint[], ev: ReactMouseEvent | ReactKeyboardEvent) => {
+      const rect = root?.getBoundingClientRect()
+      if (!rect) return
+      const byKeyboard = !('clientX' in ev)
+      // `currentTarget` n'est lu qu'au clavier : un tap sur le point au sol arrive de `window`.
+      const box = byKeyboard ? ev.currentTarget.getBoundingClientRect() : null
+      const at = {
+        key,
+        left: (byKeyboard ? box!.left + box!.width / 2 : ev.clientX) - rect.left,
+        top: (byKeyboard ? box!.top + box!.height / 2 : ev.clientY) - rect.top,
+        byKeyboard,
+      }
+      const items = members.map(({ marker, owner }): MenuItem => {
+        const row = owner.row?.(marker)
+        if (!row) return { label: marker.title || marker.type, disabled: true }
+        const { avatar, icon, color } = row
+        return {
+          label: row.label,
+          icon: avatar || icon ? <Swatch avatar={avatar} icon={icon} color={color} /> : undefined,
+          swatch: color,
+          onSelect: () => {
+            const actions = row.activate(ev)
+            if (actions.length > 0) setMenu({ ...at, items: actions, picked: true })
+          },
+        }
+      })
+      setMenu((cur) => (cur?.key === key ? null : { ...at, items, picked: false }))
+    },
+    [root],
+  )
+
+  /**
+   * Zoom qui rapproche de l'éclatement d'une pastille, ou `null` quand aucun zoom ne la
+   * sépare — l'hôte a alors demandé une liste (`clustering.inseparable: 'list'`).
+   */
+  const separatingZoom = useCallback(
+    (position: LatLng, leaves: readonly ClusterPoint[], expansion: number): number | null => {
+      const { clustering: cfg, config: c, grounded: atGround } = latest.current
+      const cap = cfg.spiderfyZoom
+      const known = expansion <= cfg.maxZoom
+      // Au ras du sol, le regroupement vient de la distance à l'œil : zoomer n'y change rien.
+      if (atGround || (known && expansion > Math.round(cap))) return null
+      const { projection: proj, threeCamera: cam } = engine
+      const arrival = (zoom: number) => engine.camera.clampAltitude(position, altitudeForZoom(zoom))
+      const above = (altitude: number) => altitude - (proj.sampleGroundHeightCached(position) ?? 0)
+      const closest = metersPerPixelAt(above(arrival(cap)), cam.fov, proj.viewportSize.height)
+      if (
+        fitsOneCluster(
+          leaves.map((p) => p.marker.position),
+          cfg.radius,
+          closest,
+        )
+      )
+        return null
+      const steps = known ? [Math.min(expansion + c.interaction.clusterOpenZoom.expansion, cap), cap] : [cap]
+      const next = steps.find((zoom) => {
+        const altitude = arrival(zoom)
+        const target = proj.latLngToWorld(position, undefined, altitude)
+        return cam.position.distanceTo(target) > above(altitude) * ARRIVED_RATIO
+      })
+      return next ?? null
+    },
+    [engine],
+  )
+
   // Clic sur une pastille : outil sélection actif ⇒ la pastille alimente la
   // multi-sélection (ses markers enfants), le consumer prime sur le zoom. Sinon on
   // ZOOME, on n'ouvre rien : vers le zoom d'éclatement réel quand le nœud est
   // séparable, sinon juste au-delà de l'arrêt du regroupement — où l'auto-éventail
-  // prend le relais. Toujours borné : jamais de zoom infini.
+  // prend le relais. Toujours borné : jamais de zoom infini. Seule exception, la pastille
+  // inséparable quand l'hôte préfère une liste à l'éventail.
   const handleClick = useCallback(
     (key: string | number, cluster: ClusterInfo, ev: ReactMouseEvent | ReactKeyboardEvent) => {
       const consumer = engine.selectables.consumer
@@ -580,16 +692,25 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
       const solo = members.length === 1 && members[0]!.kind === 'cluster' ? members[0] : null
       const expansion = solo ? (engineRef.current?.expansionZoom(solo.clusterId) ?? Infinity) : Infinity
       const openZoom = c.interaction.clusterOpenZoom
-      const target = Math.min(
+      let target = Math.min(
         expansion <= cfg.maxZoom ? expansion + openZoom.expansion : cfg.maxZoom + openZoom.max,
         cfg.spiderfyZoom,
       )
+      if (cfg.inseparable === 'list') {
+        const leaves = leavesOf(members)
+        const zoom = separatingZoom(cluster.position, leaves, expansion)
+        if (zoom === null) {
+          openMembers(key, leaves, ev)
+          return
+        }
+        target = zoom
+      }
       engine.camera.flyTo(
         { lat: cluster.position.lat, lng: cluster.position.lng, altitude: altitudeForZoom(target) },
         { duration: th.animations.clusterOpen },
       )
     },
-    [engine],
+    [engine, leavesOf, openMembers, separatingZoom],
   )
 
   const portals = useMemo(() => {
@@ -618,7 +739,8 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
           onSegmentHover={chrome.tooltip ? setHoverSegment : undefined}
         />
       )
-      const hovered = hoverId === key
+      // Jamais l'infobulle et le menu au même endroit.
+      const hovered = hoverId === key && menu?.key !== key
       const segment = hovered ? hoverSegment : null
       const tip =
         hovered && chrome.tooltip
@@ -691,6 +813,7 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
     labels,
     hoverId,
     hoverSegment,
+    menu?.key,
     clusterSize,
     chrome.icon,
     chrome.typeIcon,
@@ -700,5 +823,24 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
     handleClick,
   ])
 
-  return <>{portals}</>
+  return (
+    <>
+      {portals}
+      {menu &&
+        root &&
+        createPortal(
+          <ContextMenu
+            // Un panneau neuf à chaque étape : placement et focus repartent de zéro.
+            key={menu.picked ? 'marker' : 'list'}
+            items={menu.items}
+            // Choisir une ligne vient peut-être d'ouvrir le menu du marker : ne fermer que celui-ci.
+            onClose={() => setMenu((cur) => (cur === menu ? null : cur))}
+            style={{ left: menu.left, top: menu.top }}
+            panelRef={setMenuPanel}
+            autoFocus={menu.byKeyboard}
+          />,
+          root,
+        )}
+    </>
+  )
 }

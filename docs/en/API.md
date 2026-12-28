@@ -8,7 +8,7 @@ code (`pnpm api:doc`): it cannot describe an API that no longer exists.
 To learn, start with the [guides](README.md). For default values, see
 [CONFIG.md](CONFIG.md), [THEME.md](THEME.md), [LABELS.md](LABELS.md) and [PROPS.md](PROPS.md).
 
-## Entry point `@pasquelin/map3d` — 534 exports
+## Entry point `@pasquelin/map3d` — 535 exports
 
 ### Components (38)
 
@@ -65,7 +65,7 @@ function ClusterSurface({ enabled, size, ...chrome }: ClusterSurfaceProps): impo
 
 function Confirm({ message, confirmLabel, cancelLabel, danger, onConfirm, onCancel }: ConfirmProps): import("react").ReactPortal;
 
-function ContextMenu({ items, header, onClose, className, style, panelRef }: ContextMenuProps): import("react").JSX.Element;
+function ContextMenu({ items, header, onClose, className, style, panelRef, autoFocus }: ContextMenuProps): import("react").JSX.Element;
 
 function DefaultCluster({ cluster, theme, typeIcon, typeLabel, satelliteTip, onSegmentHover, }: DefaultClusterProps): import("react").JSX.Element;
 
@@ -356,6 +356,7 @@ class Camera {
   isFlying(tag?: string): boolean;
   getState(): CameraState;
   getPose(): CameraState;
+  clampAltitude(p: LatLng, altitude: number): number;
   jumpTo(p: LatLng, altitude: number): void;
   jumpToPose(pose: CameraState): void;
   flyToPose(pose: CameraState, opts?: FlyOptions): void;
@@ -1106,7 +1107,7 @@ const WHEEL_SURFACE_ATTR = "data-m3d-wheel-surface";
 
 </details>
 
-### Types (315)
+### Types (316)
 
 | Name | Guide | Source |
 |---|---|---|
@@ -1162,6 +1163,7 @@ const WHEEL_SURFACE_ATTR = "data-m3d-wheel-surface";
 | `ClusteringConfig` | — | [src/config/types/clustering.ts](https://github.com/pasquelin/map3D/blob/main/src/config/types/clustering.ts) |
 | `ClusterPlacement` | [ENGINE.md](ENGINE.md) | [src/core/ClusterRegistry.ts](https://github.com/pasquelin/map3D/blob/main/src/core/ClusterRegistry.ts) |
 | `ClusterPoint` | — | [src/core/ClusterRegistry.ts](https://github.com/pasquelin/map3D/blob/main/src/core/ClusterRegistry.ts) |
+| `ClusterRow` | [ENGINE.md](ENGINE.md) | [src/core/ClusterRegistry.ts](https://github.com/pasquelin/map3D/blob/main/src/core/ClusterRegistry.ts) |
 | `ClusterSurfaceProps` | — | [src/react/components/ClusterSurface.tsx](https://github.com/pasquelin/map3D/blob/main/src/react/components/ClusterSurface.tsx) |
 | `ConfirmProps` | — | [src/react/components/Confirm.tsx](https://github.com/pasquelin/map3D/blob/main/src/react/components/Confirm.tsx) |
 | `ControlGroup` | — | [src/react/components/MapControls.tsx](https://github.com/pasquelin/map3D/blob/main/src/react/components/MapControls.tsx) |
@@ -1260,7 +1262,7 @@ const WHEEL_SURFACE_ATTR = "data-m3d-wheel-surface";
 | `MapTheme` | [THEME.md](THEME.md) | [src/theme/types.ts](https://github.com/pasquelin/map3D/blob/main/src/theme/types.ts) |
 | `MapView` | [ENGINE.md](ENGINE.md) | [src/core/Layer.ts](https://github.com/pasquelin/map3D/blob/main/src/core/Layer.ts) |
 | `MarkerColor` | — | [src/theme/types.ts](https://github.com/pasquelin/map3D/blob/main/src/theme/types.ts) |
-| `MarkerData` | [PLUGINS.md](PLUGINS.md) | [src/data/types.ts](https://github.com/pasquelin/map3D/blob/main/src/data/types.ts) |
+| `MarkerData` | [MARKERS.md](MARKERS.md) | [src/data/types.ts](https://github.com/pasquelin/map3D/blob/main/src/data/types.ts) |
 | `MarkerLayerDecl` | [CATALOG.md](CATALOG.md) | [src/react/components/MarkerLayer.tsx](https://github.com/pasquelin/map3D/blob/main/src/react/components/MarkerLayer.tsx) |
 | `MarkerLayerProps` | [CATALOG.md](CATALOG.md) | [src/react/components/MarkerLayer.tsx](https://github.com/pasquelin/map3D/blob/main/src/react/components/MarkerLayer.tsx) |
 | `MarkerListAction` | — | [src/react/components/MarkerList.tsx](https://github.com/pasquelin/map3D/blob/main/src/react/components/MarkerList.tsx) |
@@ -1768,6 +1770,7 @@ type ClusterContributor = {
   points(): readonly MarkerData[];
   idOf(m: MarkerData): string | number;
   place(placement: ClusterPlacement): void;
+  row?(m: MarkerData): ClusterRow;
 };
 
 type ClusterEntry = {
@@ -1797,6 +1800,7 @@ type ClusteringConfig = {
   maxZoom: number;
   levelQuantization: number;
   spiderfyZoom: number;
+  inseparable: 'spiderfy' | 'list';
 };
 
 type ClusterPlacement = {
@@ -1808,6 +1812,14 @@ type ClusterPoint = {
   uid: string;
   marker: MarkerData;
   owner: ClusterContributor;
+};
+
+type ClusterRow = {
+  label: string;
+  avatar?: string;
+  icon?: string;
+  color: string;
+  activate(ev: ReactMouseEvent | ReactKeyboardEvent): MenuItem[];
 };
 
 type ClusterSurfaceProps = {

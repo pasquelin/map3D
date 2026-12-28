@@ -51,6 +51,8 @@ export type ContextMenuProps = {
    * un item serait vu comme « dehors » et refermerait le menu avant l'action.
    */
   panelRef?: PanelRef
+  /** Donne le focus à la première entrée — à réserver à un menu ouvert au clavier. */
+  autoFocus?: boolean
 }
 
 /**
@@ -260,7 +262,7 @@ function SubMenu({ items, onClose, onExit, autoFocus }: LevelProps) {
 }
 
 /** Menu contextuel arborescent (profondeur illimitée, ouverture au survol). */
-export function ContextMenu({ items, header, onClose, className, style, panelRef }: ContextMenuProps) {
+export function ContextMenu({ items, header, onClose, className, style, panelRef, autoFocus }: ContextMenuProps) {
   // Ancré au curseur : il peut s'ouvrir n'importe où, y compris contre un bord.
   // Trop haut pour la carte, il s'étale en colonnes — un scroll clipperait les
   // sous-menus, qui sortent volontairement du panneau.
@@ -280,7 +282,7 @@ export function ContextMenu({ items, header, onClose, className, style, panelRef
       onKeyDown={(e) => e.stopPropagation()}
     >
       {header && <div className="m3d-menu-header">{header}</div>}
-      <MenuLevel items={items} onClose={onClose} />
+      <MenuLevel items={items} onClose={onClose} autoFocus={autoFocus} />
     </div>
   )
 }

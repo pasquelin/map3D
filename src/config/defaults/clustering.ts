@@ -8,4 +8,5 @@ export const clusteringDefaults: ClusteringConfig = {
   maxZoom: 18,
   levelQuantization: 1,
   spiderfyZoom: 19,
+  inseparable: 'spiderfy',
 }

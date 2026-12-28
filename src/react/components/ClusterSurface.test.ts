@@ -1,0 +1,264 @@
+import { WGS84_ELLIPSOID } from '3d-tiles-renderer'
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import * as THREE from 'three'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defaultConfig } from '../../config/defaultConfig'
+import type { ClusteringConfig } from '../../config/types'
+import { Camera } from '../../core/Camera'
+import { ClusterRegistry } from '../../core/ClusterRegistry'
+import { CounterRegistry } from '../../core/CounterRegistry'
+import { DragRegistry } from '../../core/DragRegistry'
+import type { MapEngine } from '../../core/MapEngine'
+import { MarkerRegistry } from '../../core/MarkerQuery'
+import { altitudeForZoom, zoomForAltitude } from '../../core/math'
+import { Projection } from '../../core/Projection'
+import { SelectableRegistry } from '../../core/Selectables'
+import { TagFilter } from '../../core/TagFilter'
+import type { MarkerData } from '../../data/types'
+import { SearchRegistry } from '../../search/registry'
+import { defaultTheme } from '../../theme/defaultTheme'
+import { ConfigContext, MapContext } from '../context'
+import { ClusterSurface } from './ClusterSurface'
+import type { MenuItem } from './ContextMenu'
+import { MarkerLayer } from './MarkerLayer'
+
+// Vrai ellipsoïde, vraie caméra, vrais registres : seule la boucle WebGL manque. La question
+// posée — « ce zoom sépare-t-il ces points ? » — n'a de sens que sur la vraie géométrie.
+const PARIS = { lat: 48.8566, lng: 2.3522 }
+/** `n` mètres au nord de Paris. */
+const north = (n: number) => ({ lat: PARIS.lat + n / 111_200, lng: PARIS.lng })
+const marker = (id: string, position = PARIS): MarkerData => ({
+  id,
+  position,
+  type: 'alert',
+  title: `Alerte ${id}`,
+  data: null,
+})
+
+function makeEngine(mode: 'orbit' | 'pedestrian') {
+  const projection = new Projection()
+  projection.setConfig(defaultConfig)
+  const group = new THREE.Group()
+  projection.setContext(WGS84_ELLIPSOID, group)
+  projection.setViewportSize(1200, 800)
+  const three = new THREE.PerspectiveCamera(60, 1.5, 1, 1e7)
+  const camera = new Camera(three, projection)
+  camera.setConfig(defaultConfig)
+  return {
+    projection,
+    camera,
+    threeCamera: three,
+    overlayAnchor: group,
+    tiles: { ellipsoid: WGS84_ELLIPSOID },
+    clusters: new ClusterRegistry(),
+    counters: new CounterRegistry(),
+    drag: new DragRegistry(),
+    markers: new MarkerRegistry(),
+    search: new SearchRegistry(),
+    selectables: new SelectableRegistry(),
+    tags: new TagFilter(),
+    addLayer: vi.fn(),
+    removeLayer: vi.fn(),
+    on: () => () => {},
+    getPedestrian: () => ({ mode, phase: 'active' }),
+    getView: () => ({ zoom: zoomForAltitude(camera.getState().altitude) }),
+  }
+}
+
+let engine: ReturnType<typeof makeEngine>
+let container: HTMLElement
+let root: Root
+let nodes: () => HTMLElement[]
+
+const setup = (zoom: number, mode: 'orbit' | 'pedestrian' = 'orbit') => {
+  engine = makeEngine(mode)
+  engine.camera.jumpTo(PARIS, altitudeForZoom(zoom))
+  engine.threeCamera.updateMatrixWorld()
+  // Hors boucle de rendu, les nœuds des markers ne rejoignent pas le document : on les y met.
+  nodes = () => {
+    const found: HTMLElement[] = []
+    engine.overlayAnchor.traverse((o) => {
+      const el = (o as unknown as { element?: HTMLElement }).element
+      if (el) found.push(el)
+    })
+    for (const el of found) if (!el.isConnected) container.append(el)
+    return found
+  }
+}
+
+beforeEach(() => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+  container = document.createElement('div')
+  container.className = 'm3d-root'
+  container.append(document.createElement('div'), document.createElement('div'))
+  document.body.append(container)
+  root = createRoot(container.lastElementChild!)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+  vi.unstubAllGlobals()
+})
+
+type Layer = { points: MarkerData[]; onSelect?: (m: unknown) => void; menu?: (m: MarkerData) => MenuItem[] }
+
+const render = (layers: Layer[], clustering: Partial<ClusteringConfig>) => {
+  const config = { ...defaultConfig, clustering: { ...defaultConfig.clustering, ...clustering } }
+  const value = {
+    engine: engine as unknown as MapEngine,
+    overlay: container.firstElementChild as HTMLElement,
+    theme: defaultTheme,
+  }
+  act(() =>
+    root.render(
+      createElement(
+        ConfigContext.Provider,
+        { value: config },
+        createElement(
+          MapContext.Provider,
+          { value },
+          ...layers.map((l, i) => createElement(MarkerLayer, { key: i, ...l })),
+          createElement(ClusterSurface),
+        ),
+      ),
+    ),
+  )
+  nodes()
+}
+
+const fire = (el: Element, type: string, init: MouseEventInit & KeyboardEventInit = {}) =>
+  act(() => {
+    const Ctor = type.startsWith('key') ? KeyboardEvent : MouseEvent
+    el.dispatchEvent(new Ctor(type, { bubbles: true, cancelable: true, ...init }))
+  })
+const chip = () => container.querySelector('[role="button"]:has(.m3d-cluster)')!
+const rows = () => [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+const labels = () => rows().map((r) => r.querySelector('.m3d-menu-label')!.textContent)
+
+describe('ClusterSurface — pastille inséparable', () => {
+  it('liste les markers confondus de plusieurs couches, au point du clic, sans bouger la caméra', () => {
+    setup(15)
+    const fly = vi.spyOn(engine.camera, 'flyTo')
+    render([{ points: [marker('a')] }, { points: [marker('b')] }], { inseparable: 'list' })
+    fire(chip(), 'click', { clientX: 120, clientY: 80 })
+    expect(labels().sort()).toEqual(['Alerte a', 'Alerte b'])
+    const panel = container.querySelector<HTMLElement>('.m3d-menu-panel')!
+    expect([panel.style.left, panel.style.top]).toEqual(['120px', '80px'])
+    expect(fly).not.toHaveBeenCalled()
+  })
+
+  it('choisir une ligne sélectionne le marker de SA couche, puis ouvre son menu', () => {
+    setup(15)
+    const first = vi.fn()
+    const second = vi.fn()
+    const open = vi.fn()
+    // Même id métier dans les deux couches : seul le titre les distingue.
+    render(
+      [
+        { points: [marker('1')], onSelect: first },
+        {
+          points: [{ ...marker('1'), title: 'Agent' }],
+          onSelect: second,
+          menu: () => [{ label: 'Ouvrir', onSelect: open }],
+        },
+      ],
+      { inseparable: 'list' },
+    )
+    fire(chip(), 'click')
+    fire(
+      rows().find((r) => r.textContent === 'Agent')!,
+      'click',
+    )
+    expect(first).not.toHaveBeenCalled()
+    expect(second).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'Agent' }))
+    expect(labels()).toEqual(['Ouvrir'])
+    fire(rows()[0]!, 'click')
+    expect(open).toHaveBeenCalledOnce()
+    expect(rows()).toEqual([])
+  })
+
+  it('se ferme à Échap, au clic ailleurs et au second clic sur la pastille', () => {
+    setup(15)
+    render([{ points: [marker('a'), marker('b')] }], { inseparable: 'list' })
+    const closers = [
+      () => fire(document.body, 'keydown', { key: 'Escape' }),
+      () => fire(document.body, 'pointerdown'),
+      () => {
+        fire(chip(), 'pointerdown')
+        fire(chip(), 'click')
+      },
+    ]
+    for (const close of closers) {
+      fire(chip(), 'click')
+      expect(rows()).toHaveLength(2)
+      close()
+      expect(rows()).toEqual([])
+    }
+  })
+
+  it('au clavier, prend le focus à l’ouverture et le rend à la pastille', () => {
+    setup(15)
+    render([{ points: [marker('a'), marker('b')] }], { inseparable: 'list' })
+    fire(chip(), 'keydown', { key: 'Enter' })
+    expect(document.activeElement).toBe(rows()[0])
+    fire(rows()[0]!, 'keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(rows()[1])
+    fire(rows()[1]!, 'keydown', { key: 'Escape' })
+    expect(rows()).toEqual([])
+    expect(document.activeElement).toBe(chip())
+  })
+
+  // 200 m : séparables. 2 m : jamais, le zoom maximal en montre toujours moins que le rayon.
+  it.each([18, 30])('zoome tant que le zoom sépare, liste sinon (maxZoom %i)', (maxZoom) => {
+    setup(14)
+    const fly = vi.spyOn(engine.camera, 'flyTo')
+    render([{ points: [marker('a'), marker('b', north(200))] }], { inseparable: 'list', maxZoom })
+    fire(chip(), 'click')
+    expect(fly).toHaveBeenCalledOnce()
+    expect(rows()).toEqual([])
+    render([{ points: [marker('a'), marker('b', north(2))] }], { inseparable: 'list', maxZoom })
+    fire(chip(), 'click')
+    expect(fly).toHaveBeenCalledOnce()
+    expect(rows()).toHaveLength(2)
+  })
+
+  it('au plus près, garde les markers à leur place et les liste', () => {
+    setup(19)
+    render([{ points: [marker('a'), marker('b')] }], { inseparable: 'list' })
+    expect(engine.markers.visualNodeOf('a')?.memberIds).toHaveLength(2)
+    fire(chip(), 'click')
+    expect(rows()).toHaveLength(2)
+  })
+
+  it('au ras du sol, liste au lieu de zoomer', () => {
+    setup(17, 'pedestrian')
+    const fly = vi.spyOn(engine.camera, 'flyTo')
+    render([{ points: [marker('a'), marker('b', north(15))] }], { inseparable: 'list', maxZoom: 18 })
+    fire(chip(), 'click')
+    expect(fly).not.toHaveBeenCalled()
+    expect(rows()).toHaveLength(2)
+  })
+
+  it('par défaut rien ne change : zoom au clic, éventail au plus près', () => {
+    setup(15)
+    const fly = vi.spyOn(engine.camera, 'flyTo')
+    render([{ points: [marker('a'), marker('b')] }], {})
+    fire(chip(), 'click')
+    expect(fly).toHaveBeenCalledOnce()
+    expect(rows()).toEqual([])
+    act(() => root.unmount())
+    root = createRoot(container.lastElementChild!)
+    setup(19)
+    render([{ points: [marker('a'), marker('b')] }], {})
+    expect(chip()).toBeNull()
+  })
+})

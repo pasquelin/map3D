@@ -386,7 +386,8 @@ three.js render order (`renderOrder`) per **layer family**: drawings go above re
 | `clustering.minPoints` | Below this, points stay individual. | `2` |
 | `clustering.maxZoom` | Zoom beyond which geographic grouping stops. | `18` |
 | `clustering.levelQuantization` | Zoom quantisation for the stability of cluster steps: the zoom is rounded to a multiple of this value before the step is chosen. | `1` |
-| `clustering.spiderfyZoom` | Zoom from which an inseparable cluster (coincident points) fans out on click — the camera's maximum USEFUL zoom, beyond which it enters the 3D buildings. `19` ≈ 76 m altitude. | `19` |
+| `clustering.spiderfyZoom` | Closest zoom a click on a chip reaches. An inseparable cluster (coincident points) fans out there, or opens as a list (see `inseparable`) — the camera's maximum USEFUL zoom, beyond which it enters the 3D buildings. `19` ≈ 76 m altitude. | `19` |
+| `clustering.inseparable` | What happens to markers no zoom can separate. `'spiderfy'`: they fan out, hence away from their true position. `'list'`: no marker moves, clicking the chip opens a menu that lists them; picking a row acts like a click on that marker. | `'spiderfy'` |
 
 ## `markers` — Legibility thresholds
 
