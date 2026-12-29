@@ -6,6 +6,8 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+## [0.12.1] — 2026-12-29
+
 ### Ajouté
 
 - **`cluster.coreMinZoom`** : zoom à partir duquel un marker mis en avant (`core`) prend le centre de sa pastille. En

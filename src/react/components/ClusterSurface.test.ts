@@ -569,6 +569,18 @@ describe('marker mis en avant (`cluster.core`)', () => {
     expect(images()).toHaveLength(1)
   })
 
+  it('deux markers mis en avant dans une pastille : un au centre, l’autre dessiné par sa couche', () => {
+    const points = [event('e1'), event('e2', north(1)), marker('a1', north(2))]
+    const front = chosen(points, 'e1')
+    setup(17)
+    render([{ points }, { ...front, points: [...front.points, ...chosen(points, 'e2').points] }], {
+      inseparable: 'list',
+    })
+
+    expect(images()).toHaveLength(1)
+    expect(container.querySelectorAll('.m3d-marker-img')).toHaveLength(1)
+  })
+
   it('hors pastille, sa couche le pose', () => {
     const points = [event('e1'), marker('a1', north(900))]
     setup(17)
