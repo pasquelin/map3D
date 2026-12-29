@@ -29,7 +29,7 @@ import { markerColorOf, tagColorOf } from '../../theme/colors'
 import { RelationContext, type RelationApi, useConfig, useLabels, useMapContext } from '../context'
 import { useLayer, useLayerSync, useStatCounter } from '../hooks/useLayer'
 import { useRelationInteraction } from '../hooks/useRelationInteraction'
-import type { MenuItem } from './ContextMenu'
+import type { MenuItem } from '../../menu'
 
 export type RelationLayerProps = {
   /** Règles de relation — c'est ici que l'application injecte son vocabulaire. */

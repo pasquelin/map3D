@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { type ClusterContributor, type ClusterPlacement, NO_PLACEMENT } from '../../core/ClusterRegistry'
+import type { PickModifiers } from '../../core/Selectables'
 import type { MarkerLayer as CoreMarkerLayer, OverlayItem } from '../../layers/MarkerLayer'
 import type { LatLng } from '../../shared'
 import { markerTags } from '../../data/types'
@@ -14,7 +15,8 @@ import { useTagRegistry } from '../hooks/useTagRegistry'
 import { useMarkerRegistries } from '../hooks/useMarkerRegistries'
 import { createTitleCache } from '../../search/match'
 import { useConfig, useMapContext } from '../context'
-import { ContextMenu, type MenuItem } from './ContextMenu'
+import type { MenuItem } from '../../menu'
+import { ContextMenu } from './ContextMenu'
 import { DefaultMarker } from './DefaultMarker'
 import { hasTipContent, MarkerTip } from './MarkerTip'
 import { useDismiss } from './useDismiss'
@@ -75,8 +77,12 @@ export type MarkerLayerProps<T> = {
    * `{ enabled: false }` retire la couche du regroupement : ses markers restent
    * posés un par un, quoi qu'il y ait autour (un point de suivi qu'on veut toujours
    * voir seul).
+   *
+   * `{ enabled: false, core: true }` met en avant un marker d'une autre couche, de même
+   * `id` : seul, il est posé par-dessus ; pris dans une pastille, il en devient le centre
+   * (icône et `size` de cette couche), et l'anneau compte les autres.
    */
-  cluster?: { enabled: boolean }
+  cluster?: { enabled: boolean; core?: boolean }
   /** Icône **SVG** (markup) d'un marker, rendue en `<img>` DOM ancrée à la carte. */
   icon?: (p: MarkerData<T>) => string
   /**
@@ -189,6 +195,10 @@ export type MarkerLayerProps<T> = {
 /** SVG → data-URI, idempotent (une source déjà encodée passe telle quelle). */
 export const svgToDataUri = (svg: string): string =>
   svg.startsWith('data:') ? svg : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+
+/** Nom d'un marker en texte seul : son titre, à défaut son type — « alerte » vaut mieux que rien. */
+export const markerName = <T,>(m: MarkerData<T>, typeLabel?: (type: string) => string): string =>
+  m.title || (typeLabel?.(m.type) ?? m.type)
 
 /** Le marker se décrit-il lui-même (cf. `MarkerData.title` / `content`) ? */
 const hasOwnTip = <T,>(m: MarkerData<T>): boolean => m.title != null || m.content != null
@@ -306,9 +316,11 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
     /** `points` moins les statiques masqués par le zoom — ce qui est POSÉ sur la carte. */
     rendered,
     getId,
+    markerSize,
     ringSize,
     avatarRing,
     onSelect: props.onSelect,
+    icon: props.icon,
     menu: props.menu,
     typeLabel: props.typeLabel,
     // Via ref : le portail est mémoïsé, un handler redéfini à chaque rendu ne doit
@@ -387,12 +399,16 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
     signature.end()
   }, [coreRef, signature])
 
+  /** `activate` courant, lu par le contributeur ci-dessous qui survit à ses rendus. */
+  const clusterCore = props.cluster?.core === true
+  const activateRef = useRef<(marker: MarkerData<T>, ev: PickModifiers) => MenuItem[]>(() => [])
+
   // Contribution au regroupement COMMUN de la carte. La couche donne ses points et
   // pose ce que la surface lui rend : elle ne sait rien des pastilles, ni des autres
   // couches. `cluster: { enabled: false }` l'en sort — ses markers restent alors
   // toujours posés individuellement (un point de suivi qu'on veut voir en permanence).
   useEffect(() => {
-    if (props.cluster?.enabled === false) {
+    if (props.cluster?.enabled === false && !clusterCore) {
       placementRef.current = NO_PLACEMENT
       recompute()
       return
@@ -409,9 +425,29 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
         placementRef.current = placement
         recompute()
       },
+      coreSize: clusterCore ? () => latest.current.markerSize : undefined,
+      row: (m) => {
+        const marker = m as MarkerData<T>
+        const { icon, typeLabel, theme: th } = latest.current
+        return {
+          label: markerName(marker, typeLabel),
+          avatar: marker.avatar,
+          icon: icon ? svgToDataUri(icon(marker)) : marker.icon,
+          color: markerColorOf(th, marker.type).base,
+          // Relu par id : la liste reste ouverte pendant que les données vivent.
+          activate: (ev) => {
+            const current = pointsByIdRef.current.get(latest.current.getId(marker))
+            return current ? activateRef.current(current, ev) : []
+          },
+          menu: () => {
+            const current = pointsByIdRef.current.get(latest.current.getId(marker))
+            return (current && latest.current.menu?.(current)) ?? []
+          },
+        }
+      },
     }
     return engine.clusters.register(contributor)
-  }, [engine, clusterSource, props.cluster?.enabled, recompute])
+  }, [engine, clusterSource, props.cluster?.enabled, clusterCore, recompute])
 
   // Les DONNÉES ont changé. L'index par id porte les points COMPLETS pour `markerById`
   // (loupe/recherche : voler sur un marker à tout zoom). Le provider de SÉLECTION, lui,
@@ -449,6 +485,12 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
     engine.markers.itemsChanged()
     recompute()
   }, [rendered, recompute, engine])
+
+  // L'hôte peut griser une entrée sans toucher aux points : le menu ouvert depuis la liste
+  // d'une pastille se relit alors, comme celui d'un marker posé.
+  useEffect(() => {
+    engine.clusters.rows.itemsChanged()
+  }, [engine, props.menu])
 
   // Câblage des registres (sélection marquee, inventaire loupe, recherche) —
   // cf. `useMarkerRegistries`. Le registre tags est à part (`useTagRegistry`, appelé
@@ -535,10 +577,11 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
     })
   }, [engine, openMenu, closeMenu])
 
-  const handleClick = useCallback(
+  /** Effet d'un clic sur un marker, posé ou choisi dans la liste d'une pastille ; rend son menu. */
+  const activate = useCallback(
     // `ev` peut venir du clavier (`role="button"` : Entrée/Espace) : seuls les
     // modificateurs sont lus, et un événement clavier les porte aussi.
-    (id: string | number, marker: MarkerData<T>, ev: React.MouseEvent | React.KeyboardEvent) => {
+    (marker: MarkerData<T>, ev: PickModifiers): MenuItem[] => {
       // Premier clic sur un marker `new` : le sonar s'éteint (vu), quel que soit
       // le comportement déclenché ensuite (sélection, menu…).
       if (marker.new) {
@@ -551,16 +594,23 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
       const consumer = engine.selectables.consumer
       if (consumer) {
         consumer.pick(latest.current.getId(marker), ev)
-        return
+        return []
       }
       // Le clic = ACTIONS uniquement (sélection hôte, menu contextuel) —
       // l'information vit dans l'infobulle au survol.
       props.onSelect?.(marker)
-      const menuItems = props.menu?.(marker)
-      if (menuItems && menuItems.length > 0) setOpenMenu((cur) => (cur === id ? null : id))
+      return props.menu?.(marker) ?? []
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [engine, props.onSelect, props.menu],
+  )
+  activateRef.current = activate
+
+  const handleClick = useCallback(
+    (id: string | number, marker: MarkerData<T>, ev: React.MouseEvent | React.KeyboardEvent) => {
+      if (activate(marker, ev).length > 0) setOpenMenu((cur) => (cur === id ? null : id))
+    },
+    [activate],
   )
 
   // Data-URI d'icône par marker (clé = identité de l'objet, invalidé quand la
@@ -662,9 +712,7 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
               nodeKey={id}
               markerData={marker}
               ghost={content}
-              // Le titre métier, seul texte que porte un marker. À défaut, son type :
-              // « alerte » vaut mieux que rien annoncé du tout.
-              label={marker.title ?? props.typeLabel?.(marker.type) ?? marker.type}
+              label={markerName(marker, props.typeLabel)}
               onClick={(e) => handleClick(id, marker, e)}
               onHoverEnter={hoverable ? () => setHoverId(id) : undefined}
               onHoverLeave={hoverable ? () => setHoverId((cur) => (cur === id ? null : cur)) : undefined}

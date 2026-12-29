@@ -8,7 +8,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { BuildingHit, BuildingInfo } from '../../core/MapEngine'
 import { useMapContext } from '../context'
-import { ContextMenu, type MenuItem } from './ContextMenu'
+import type { MenuItem } from '../../menu'
+import { ContextMenu } from './ContextMenu'
 import { useDismiss } from './useDismiss'
 
 export type BuildingMenuHostProps = {

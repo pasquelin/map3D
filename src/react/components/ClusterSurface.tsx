@@ -12,18 +12,20 @@ import {
 import { createPortal } from 'react-dom'
 import type { ClusterContributor, ClusterPoint } from '../../core/ClusterRegistry'
 import { WORLD_BOUNDS } from '../../core/bounds'
+import { metersPerPixelAt, zoomForAltitude } from '../../core/math'
 import { altitudeForZoom } from '../../core/MapEngine'
 import type { VisualNode } from '../../core/MarkerQuery'
 import * as THREE from 'three'
 import type { MarkerLayer as CoreMarkerLayer, OverlayItem } from '../../layers/MarkerLayer'
 import type { ScreenPoint } from '../../core/Projection'
-import type { SelectableGeometry, SelectableScreenItem } from '../../core/Selectables'
+import type { PickModifiers, SelectableGeometry, SelectableScreenItem } from '../../core/Selectables'
 import { isWithinViewDistance } from '../../layers/markerCull'
 import {
   ClusterEngine,
   type ClusterEntry,
   type ClusterInfo,
   clusterInfoFromCounts,
+  fitsOneCluster,
   spiderfyLayout,
 } from '../../layers/ClusterLayer'
 import type { MarkerData } from '../../data/types'
@@ -34,10 +36,14 @@ import { useEntriesSignature } from '../hooks/useEntriesSignature'
 import { useOverlayLayer } from '../hooks/useOverlayLayer'
 import { useGroundedView } from '../hooks/usePedestrian'
 import { LEADER_LIFT_PX } from '../../style/css/markers'
+import type { MenuItem } from '../../menu'
+import { ContextMenu } from './ContextMenu'
 import { DefaultCluster, defaultClusterRadius } from './DefaultCluster'
 import { hasTipContent, MarkerTip } from './MarkerTip'
-import { svgToDataUri } from './MarkerLayer'
+import { markerName, svgToDataUri } from './MarkerLayer'
 import { MarkerContent } from './MarkerContent'
+import { Swatch } from './Swatch'
+import { useDismiss } from './useDismiss'
 
 // Scratch de projection des pastilles pour le registre de sélection (chemin froid,
 // synchrone) : réutilisés à travers tout le module, jamais aliasés entre deux lectures.
@@ -78,6 +84,48 @@ export type ClusterSurfaceProps = {
 type Node = { cluster: ClusterInfo; members: ClusterEntry[] }
 
 /**
+ * Menu ouvert sur une pastille inséparable, en px conteneur : la liste de ses markers, puis
+ * le menu du marker choisi (`picked`).
+ */
+type OpenMenu = {
+  key: string | number
+  /** Point au sol de la pastille : le menu le suit quand la caméra bouge. */
+  world: THREE.Vector3
+  /** Projection de `world` au moment du clic, origine de ce suivi. */
+  from: ScreenPoint
+  left: number
+  top: number
+  items: MenuItem[]
+  byKeyboard: boolean
+  /** Markers listés, par uid (couche + id) : les entrées se relisent sur les données courantes. */
+  members: readonly string[]
+  /** Uid du marker choisi ; `null` tant que la liste est affichée. */
+  picked: string | null
+  modifiers: PickModifiers
+}
+
+/** Résumé d'une pastille dont le centre est `core` : à sa position, l'anneau sans lui. */
+function withCore(counts: Record<string, number>, { marker, owner }: ClusterPoint, type: string): ClusterInfo {
+  const others = { ...counts, [type]: counts[type]! - 1 }
+  if (!others[type]) delete others[type]
+  const info = clusterInfoFromCounts(others, marker.position)
+  const row = owner.row?.(marker)
+  const image = row?.avatar ?? row?.icon
+  if (!image) return clusterInfoFromCounts(counts, marker.position)
+  const core = { id: owner.idOf(marker), type, image, size: owner.coreSize!(), attention: marker.new === true }
+  return { ...info, total: info.total + 1, core }
+}
+
+/** Même menu, entrées relues ou non : une relecture en attente ne le rend pas étranger. */
+const isSameMenu = (a: OpenMenu | null, b: OpenMenu): boolean => a?.key === b.key && a.picked === b.picked
+
+/** Diamètre de départ du sonar, en part du rayon : il naît caché sous la pastille et la dépasse d'une moitié. */
+const SONAR_RATIO = 1.4
+
+/** Écart à l'arrivée, en part de l'altitude visée, sous lequel un vol n'apporte plus rien. */
+const ARRIVED_RATIO = 0.05
+
+/**
  * Surface de regroupement de la carte.
  *
  * **Un cluster est une propriété de la CARTE, pas d'une couche.** Tant que chaque
@@ -92,7 +140,8 @@ type Node = { cluster: ClusterInfo; members: ClusterEntry[] }
  * pastille.
  */
 export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfaceProps) {
-  const { engine, theme } = useMapContext()
+  const { engine, theme, overlay } = useMapContext()
+  const root = overlay.parentElement
   const config = useConfig()
   const labels = useLabels()
   const clustering = config.clustering
@@ -122,6 +171,7 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
 
   const [hoverId, setHoverId] = useState<string | number | null>(null)
   const [hoverSegment, setHoverSegment] = useState<string | null>(null)
+  const [menu, setMenu] = useState<OpenMenu | null>(null)
   // Clés (String) des pastilles sélectionnées — alimente la silhouette d'union de
   // l'overlay (`selectedContours` ci-dessous), plus aucun anneau CSS. En REF, pas en
   // state : le pointillé est peint par la passe projection de `SelectionOverlay`, pas
@@ -135,6 +185,8 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
   // qui vient d'absorber des markers sélectionnés doit en hériter (union sur la pastille).
   const appliedIdsRef = useRef<ReadonlySet<string | number>>(new Set())
   const [rev, signature] = useEntriesSignature()
+  /** Relit le menu ouvert — posé à chaque rendu, appelé hors cycle React. */
+  const refreshMenuRef = useRef(() => {})
 
   const clusterSize = size ?? Math.round(theme.markers.size * theme.clusters.sizeRatio)
   const latest = useRef({ chrome, clustering, config, theme, clusterSize, grounded })
@@ -313,7 +365,11 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
 
       const spiderfy = latest.current.config.interaction.spiderfy
       // Jamais au ras du sol : l'éventail y écarterait de quelques centimètres (cf. `grounded`).
-      const explode = !atGround && view.zoom >= latest.current.clustering.maxZoom - spiderfy.zoomEpsilon
+      const explode =
+        !atGround &&
+        latest.current.clustering.inseparable === 'spiderfy' &&
+        view.zoom >= latest.current.clustering.maxZoom - spiderfy.zoomEpsilon
+      const cores = engine.clusters.corePoints()
       for (const bin of bins) {
         const solo = bin.members.length === 1 ? bin.members[0]! : null
         // Un marker seul dans son disque n'est PAS un regroupement : sa couche le pose
@@ -336,9 +392,19 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
         // Clé stable : celle du membre de DEVANT. Elle survit à la rotation tant qu'il
         // reste le plus proche → le nœud DOM persiste, seul son contenu se met à jour.
         const key = solo ? solo.key : `grp:${bin.members[0]!.key}`
-        items.push({ id: key, position: bin.position, animateEnter: solo ? undefined : false })
-        nodes.set(key, { cluster: clusterInfoFromCounts(bin.counts, bin.position), members: bin.members })
-        forEachLeaf(bin.members, (p) => placementOf(p.owner).absorbed.add(p.owner.idOf(p.marker)))
+        let core: ClusterPoint | undefined
+        let coreType = ''
+        forEachLeaf(bin.members, (p) => {
+          const id = p.owner.idOf(p.marker)
+          placementOf(p.owner).absorbed.add(id)
+          if (core || !cores.has(id)) return
+          core = cores.get(id)
+          coreType = p.marker.type
+        })
+        const cluster = core ? withCore(bin.counts, core, coreType) : clusterInfoFromCounts(bin.counts, bin.position)
+        if (core) placementOf(core.owner).absorbed.add(core.owner.idOf(core.marker))
+        items.push({ id: key, position: cluster.position, animateEnter: solo ? undefined : false })
+        nodes.set(key, { cluster, members: bin.members })
       }
     }
 
@@ -366,6 +432,7 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
       // Les couches doivent reprendre la main sur tous leurs points.
       engine.clusters.place(new Map())
       recompute()
+      setMenu(null)
       return
     }
     const rebuild = () => {
@@ -403,6 +470,7 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
       )
       engineRef.current = index
       recompute()
+      refreshMenuRef.current()
     }
     // Reconstruire coûte un balayage de TOUTES les couches et un index supercluster
     // en O(n log n). K couches qui signalent un changement dans le même tick — leur
@@ -526,7 +594,7 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
           const world = engine.projection.latLngToWorld(node.cluster.position, clusterScratchVec)
           const s = engine.projection.worldToScreen(world, engine.threeCamera, clusterScratchScreen)
           if (s.z > 1) continue
-          const ringR = ch.icon ? cs / 2 : defaultClusterRadius(node.cluster.total, th)
+          const ringR = ch.icon ? cs / 2 : defaultClusterRadius(node.cluster, th)
           // La pastille est RELEVÉE du leader line (comme un marker) : cercler le badge
           // visible, pas l'ancre au sol — sinon décalage vertical.
           out.push({ kind: 'circle', cx: s.sx, cy: s.sy - LEADER_LIFT_PX, r: ringR + th.clusters.selectedGapPx })
@@ -563,15 +631,163 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
     [leavesOf],
   )
 
+  const menuPanel = useRef<HTMLElement | null>(null)
+  const menuAnchor = useRef<HTMLDivElement | null>(null)
+  const setMenuPanel = useCallback((el: HTMLElement | null) => {
+    menuPanel.current = el
+  }, [])
+  // La pastille compte comme « dedans » : la recliquer referme son menu au lieu de le rouvrir.
+  const chip = (menu && els.get(menu.key)?.closest<HTMLElement>('.m3d-marker-anchor')) ?? null
+  const returnFocus = () => {
+    // Ouvert au clavier, il détient le focus : le rendre à la pastille, pas à la page. À la
+    // souris, ce focus ferait surgir l'infobulle de la pastille.
+    if (menu?.byKeyboard && menuPanel.current?.contains(document.activeElement))
+      chip?.querySelector<HTMLElement>('[role="button"]')?.focus({ preventScroll: true })
+  }
+  const dismissMenu = () => {
+    returnFocus()
+    setMenu(null)
+  }
+  useDismiss(menuPanel, menu !== null, dismissMenu, {
+    wheel: true,
+    captureEscape: true,
+    also: () => [chip],
+  })
+
+  // Choisir une ligne peut déplacer la caméra (l'hôte centre l'alerte) : le menu garde son
+  // écart à la pastille, comme celui d'un marker posé. `transform` d'un ancêtre, et non `left` :
+  // c'est lui que `useNudgeInside` surveille pour garder le panneau dans la carte.
+  useEffect(() => {
+    if (!menu) return
+    const { projection: proj, threeCamera: cam } = engine
+    const follow = () => {
+      const anchor = menuAnchor.current
+      if (!anchor) return
+      proj.setViewDirection(cam)
+      // Passée derrière la caméra, la pastille se projette en miroir : plus rien à suivre.
+      if (proj.isBehindCamera(menu.world, cam.position)) {
+        setMenu(null)
+        return
+      }
+      const to = proj.worldToScreen(menu.world, cam)
+      anchor.style.transform = `translate(${to.sx - menu.from.sx}px,${to.sy - menu.from.sy}px)`
+    }
+    follow()
+    return engine.on('camera', follow)
+  }, [engine, menu])
+
+  /** Entrées d'un menu, lues sur les données courantes. Vide : ses markers ont disparu. */
+  const menuItemsOf = useCallback((at: Omit<OpenMenu, 'items'>): MenuItem[] => {
+    if (at.picked !== null) {
+      const point = byUidRef.current.get(at.picked)
+      return point?.owner.row?.(point.marker).menu() ?? []
+    }
+    return at.members.flatMap((uid): MenuItem[] => {
+      const point = byUidRef.current.get(uid)
+      if (!point) return []
+      const row = point.owner.row?.(point.marker)
+      if (!row) return [{ id: uid, label: markerName(point.marker), disabled: true }]
+      const { avatar, icon, color } = row
+      return [
+        {
+          id: uid,
+          label: row.label,
+          icon: avatar || icon ? <Swatch avatar={avatar} icon={icon} color={color} /> : undefined,
+          swatch: color,
+          onSelect: () => {
+            const items = row.activate(at.modifiers)
+            if (items.length > 0) setMenu({ ...at, picked: uid, items })
+          },
+        },
+      ]
+    })
+  }, [])
+
+  refreshMenuRef.current = () => {
+    if (!menu) return
+    const items = menuItemsOf(menu)
+    if (items.length === 0) dismissMenu()
+    else setMenu((cur) => (isSameMenu(cur, menu) ? { ...menu, items } : cur))
+  }
+  useEffect(() => engine.clusters.rows.onItemsChanged(() => refreshMenuRef.current()), [engine])
+
+  /** Ouvre la liste des markers d'une pastille, au point du clic. */
+  const openMembers = useCallback(
+    (
+      key: string | number,
+      position: LatLng,
+      members: readonly ClusterPoint[],
+      ev: ReactMouseEvent | ReactKeyboardEvent,
+    ) => {
+      const rect = root?.getBoundingClientRect()
+      if (!rect) return
+      const byKeyboard = !('clientX' in ev)
+      // `currentTarget` n'est lu qu'au clavier : un tap sur le point au sol arrive de `window`.
+      const box = byKeyboard ? ev.currentTarget.getBoundingClientRect() : null
+      const proj = engine.projection
+      // Hauteur réelle, celle où la couche pose la pastille (cf. `MarkerLayer.settle`).
+      const world = proj.latLngToWorld(position, undefined, proj.sampleGroundHeightCached(position) ?? 0)
+      const at = {
+        key,
+        world,
+        from: proj.worldToScreen(world, engine.threeCamera),
+        left: (byKeyboard ? box!.left + box!.width / 2 : ev.clientX) - rect.left,
+        top: (byKeyboard ? box!.top + box!.height / 2 : ev.clientY) - rect.top,
+        byKeyboard,
+        members: members.map((p) => p.uid),
+        picked: null,
+        modifiers: ev,
+      }
+      setMenu((cur) => (cur?.key === key ? null : { ...at, items: menuItemsOf(at) }))
+    },
+    [engine, menuItemsOf, root],
+  )
+
+  /**
+   * Zoom qui rapproche de l'éclatement d'une pastille, ou `null` quand aucun zoom ne la
+   * sépare. `first` est le zoom ordinaire du clic, essayé d'abord — l'hôte a alors demandé une liste (`clustering.inseparable: 'list'`).
+   */
+  const separatingZoom = useCallback(
+    (position: LatLng, leaves: readonly ClusterPoint[], expansion: number, first: number): number | null => {
+      const { clustering: cfg, grounded: atGround } = latest.current
+      const cap = cfg.spiderfyZoom
+      // Au ras du sol, le regroupement vient de la distance à l'œil : zoomer n'y change rien.
+      if (atGround) return null
+      const { projection: proj, threeCamera: cam } = engine
+      const arrival = (zoom: number) => engine.camera.clampAltitude(position, altitudeForZoom(zoom))
+      const above = (altitude: number) => altitude - (proj.sampleGroundHeightCached(position) ?? 0)
+      const lowest = arrival(cap)
+      const level = engineRef.current?.levelAt(zoomForAltitude(above(lowest))) ?? 0
+      if (Number.isFinite(expansion) && expansion > level) return null
+      // Altitude et non hauteur au sol : `recompute` regroupe les points sur l'ellipsoïde.
+      const closest = metersPerPixelAt(lowest, cam.fov, proj.viewportSize.height)
+      if (
+        fitsOneCluster(
+          leaves.map((p) => p.marker.position),
+          cfg.radius,
+          closest,
+        )
+      )
+        return null
+      const eye = cam.position.distanceTo(proj.latLngToWorld(position, undefined, lowest))
+      if (eye < above(lowest) * ARRIVED_RATIO) return null
+      // Le premier palier ne vaut que s'il rapproche : sinon les deux se renverraient la caméra.
+      return engine.camera.getState().altitude > arrival(first) * (1 + ARRIVED_RATIO) ? first : cap
+    },
+    [engine],
+  )
+
   // Clic sur une pastille : outil sélection actif ⇒ la pastille alimente la
   // multi-sélection (ses markers enfants), le consumer prime sur le zoom. Sinon on
   // ZOOME, on n'ouvre rien : vers le zoom d'éclatement réel quand le nœud est
   // séparable, sinon juste au-delà de l'arrêt du regroupement — où l'auto-éventail
-  // prend le relais. Toujours borné : jamais de zoom infini.
+  // prend le relais. Toujours borné : jamais de zoom infini. Seule exception, la pastille
+  // inséparable quand l'hôte préfère une liste à l'éventail.
   const handleClick = useCallback(
     (key: string | number, cluster: ClusterInfo, ev: ReactMouseEvent | ReactKeyboardEvent) => {
       const consumer = engine.selectables.consumer
       if (consumer) {
+        setMenu(null)
         consumer.pick(String(key), ev)
         return
       }
@@ -580,16 +796,27 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
       const solo = members.length === 1 && members[0]!.kind === 'cluster' ? members[0] : null
       const expansion = solo ? (engineRef.current?.expansionZoom(solo.clusterId) ?? Infinity) : Infinity
       const openZoom = c.interaction.clusterOpenZoom
-      const target = Math.min(
+      let target = Math.min(
         expansion <= cfg.maxZoom ? expansion + openZoom.expansion : cfg.maxZoom + openZoom.max,
         cfg.spiderfyZoom,
       )
+      if (cfg.inseparable === 'list') {
+        const leaves = leavesOf(members)
+        // Pastille regroupée entre l'appui et le relâché : plus rien à lister, zoom ordinaire.
+        const zoom = leaves.length === 0 ? target : separatingZoom(cluster.position, leaves, expansion, target)
+        if (zoom === null) {
+          openMembers(key, cluster.position, leaves, ev)
+          return
+        }
+        target = zoom
+        setMenu(null)
+      }
       engine.camera.flyTo(
         { lat: cluster.position.lat, lng: cluster.position.lng, altitude: altitudeForZoom(target) },
         { duration: th.animations.clusterOpen },
       )
     },
-    [engine],
+    [engine, leavesOf, openMembers, separatingZoom],
   )
 
   const portals = useMemo(() => {
@@ -618,7 +845,8 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
           onSegmentHover={chrome.tooltip ? setHoverSegment : undefined}
         />
       )
-      const hovered = hoverId === key
+      // Jamais l'infobulle et le menu au même endroit.
+      const hovered = hoverId === key && menu?.key !== key
       const segment = hovered ? hoverSegment : null
       const tip =
         hovered && chrome.tooltip
@@ -626,14 +854,16 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
             ? chrome.tooltip(node.cluster, membersOf(key))
             : chrome.tooltip(
                 node.cluster,
-                membersOf(key).filter((m) => m.type === segment),
+                leavesOf(node.members)
+                  .filter((p) => p.marker.type === segment && p.owner.idOf(p.marker) !== node.cluster.core?.id)
+                  .map((p) => p.marker),
                 segment,
               )
           : null
       // Ancrage de l'infobulle : au-dessus du VISUEL réel — donut par défaut (rayon
       // dépendant du total) ou pastille custom.
       const tipLift =
-        (chrome.icon ? clusterSize / 2 : defaultClusterRadius(node.cluster.total, theme)) + theme.markers.tipGapPx
+        (chrome.icon ? clusterSize / 2 : defaultClusterRadius(node.cluster, theme)) + theme.markers.tipGapPx
       out.push(
         createPortal(
           <>
@@ -667,6 +897,14 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
                   : undefined
               }
             >
+              {node.cluster.core?.attention && (
+                <span
+                  className="m3d-sonar"
+                  style={
+                    { '--m3d-selring': `${SONAR_RATIO * defaultClusterRadius(node.cluster, theme)}px` } as CSSProperties
+                  }
+                />
+              )}
               {content}
             </MarkerContent>
             {hasTipContent(tip) && (
@@ -691,14 +929,40 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
     labels,
     hoverId,
     hoverSegment,
+    menu?.key,
     clusterSize,
     chrome.icon,
     chrome.typeIcon,
     chrome.typeLabel,
     chrome.tooltip,
     membersOf,
+    leavesOf,
     handleClick,
   ])
 
-  return <>{portals}</>
+  return (
+    <>
+      {portals}
+      {menu &&
+        root &&
+        createPortal(
+          <div ref={menuAnchor} className="m3d-menu" style={{ inset: 0 }}>
+            <ContextMenu
+              // Un panneau neuf à chaque étape : placement et focus repartent de zéro.
+              key={`${menu.key}:${menu.picked ? 'marker' : 'list'}`}
+              items={menu.items}
+              // Choisir une ligne vient peut-être d'ouvrir le menu du marker : ne fermer que celui-ci.
+              onClose={() => {
+                returnFocus()
+                setMenu((cur) => (isSameMenu(cur, menu) ? null : cur))
+              }}
+              style={{ left: menu.left, top: menu.top }}
+              panelRef={setMenuPanel}
+              autoFocus={menu.byKeyboard}
+            />
+          </div>,
+          root,
+        )}
+    </>
+  )
 }

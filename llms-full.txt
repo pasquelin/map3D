@@ -2070,9 +2070,10 @@ placed symbols group together, and the pie chart mixes their types.
 
 | Where | What |
 |---|---|
-| `config.clustering` | the algorithm: `radius` (screen px), `minPoints`, `maxZoom`, `spiderfyZoom` |
+| `config.clustering` | the algorithm: `radius` (screen px), `minPoints`, `maxZoom`, `spiderfyZoom`, `inseparable` (fan or list) |
 | `<Map cluster>` | the appearance: `icon`, `typeIcon`, `typeLabel`, `tooltip`, `size` — `false` turns grouping off |
 | `<MarkerLayer cluster={{ enabled: false }}>` | takes ONE layer out of the grouping (a tracking point you always want to see on its own) |
+| `<MarkerLayer cluster={{ enabled: false, core: true }}>` | highlights a marker of another layer (same `id`): it becomes the centre of the chip that takes it in |
 
 The division of roles: the map decides **where the grouping is**, each layer decides
 **what its markers look like** (icon, menu, tooltip, dragging). A layer therefore only
@@ -2108,6 +2109,41 @@ markers from several layers, so nothing guarantees a common `data`.
    fog. A DOM overlay keeps its screen size whatever the distance: without this bound,
    alerts from a city 700 km away lined up on the horizon at the same size as those across
    the street.
+
+### A list instead of the fan
+
+A marker that shows a person to rescue must never leave its true position.
+To keep a chosen marker visible inside its group, repeat it in a `core` layer (same `id`):
+
+```tsx
+<MarkerLayer
+  points={[{ ...chosen, new: true }]}
+  icon={bigIcon}
+  size={60}
+  cluster={{ enabled: false, core: true }}
+/>
+```
+
+Alone, it is drawn on top. Inside a cluster chip, it becomes the centre, at its exact position, and the ring counts
+the others.
+
+`inseparable: 'list'` turns the fan off:
+
+```tsx
+<Map config={{ clustering: { inseparable: 'list' } }} />
+```
+
+- A chip that zooming can open keeps its zoom on click.
+- When no zoom can separate it (coincident points, `spiderfyZoom` reached, ground-level
+  view), the click opens, at the same spot, a menu with one marker per row.
+- A row shows the layer's icon (`icon`, or `avatar`) and `MarkerData.title`. Without a title it
+  shows `typeLabel(type)`, then the type. Without an icon it shows the type colour.
+- Picking a row acts like a click on that marker: its layer's `onSelect`, then its `menu` if
+  it has one.
+
+The menu is the markers' own: arrows and Enter on the keyboard, closed by Escape, by a click
+elsewhere or by the wheel. It follows the chip when the camera moves. A long list wraps into
+columns, without scrolling. Its entries follow the data; it closes when its markers disappear.
 
 ### Appearance
 
@@ -8198,12 +8234,21 @@ type ClusterContributor = {
   points(): readonly MarkerData[]          // what the layer would display
   idOf(m: MarkerData): string | number     // its key, as the layer sees it
   place(placement: ClusterPlacement): void // what it must place, and where
+  row?(m: MarkerData): ClusterRow          // its row in a chip's list, and its click
+  coreSize?(): number                      // highlight: its markers become the centre of the chips
 }
 ```
 
 The contract is two gestures: the layer **gives** its points, and **places** what the
 surface hands back (`absorbed`: aggregated into a chip, not to be placed; `moved`:
 detached by the fan-out). It knows neither the other layers nor the chips.
+
+`coreSize` changes the role of the layer: its points are no longer grouped. By their `id`, they point to markers of
+other layers. The one that a chip takes in becomes its centre, at this diameter, with the image of `row`.
+
+`row` is used with `clustering.inseparable: 'list'` and for the image of a `coreSize`. Without it, the point is listed by
+its title, with no action. `ClusterRow.menu()` is read again while the menu is open: no side effects.
+When it changes but the points do not, call `engine.clusters.rows.itemsChanged()`.
 
 `key` prefixes the registry's uids: two layers may carry the same business id, and a rank
 assigned at registration would change on every remount — hence every uid, the index's leaf
@@ -9435,7 +9480,8 @@ three.js render order (`renderOrder`) per **layer family**: drawings go above re
 | `clustering.minPoints` | Below this, points stay individual. | `2` |
 | `clustering.maxZoom` | Zoom beyond which geographic grouping stops. | `18` |
 | `clustering.levelQuantization` | Zoom quantisation for the stability of cluster steps: the zoom is rounded to a multiple of this value before the step is chosen. | `1` |
-| `clustering.spiderfyZoom` | Zoom from which an inseparable cluster (coincident points) fans out on click — the camera's maximum USEFUL zoom, beyond which it enters the 3D buildings. `19` ≈ 76 m altitude. | `19` |
+| `clustering.spiderfyZoom` | Closest zoom a click on a chip reaches. An inseparable cluster (coincident points) fans out there, or opens as a list (see `inseparable`). It is the camera's maximum USEFUL zoom, beyond which it enters the 3D buildings. `19` ≈ 76 m altitude. | `19` |
+| `clustering.inseparable` | What happens to markers no zoom can separate. `'spiderfy'`: they fan out, hence away from their true position. `'list'`: no marker moves, clicking the chip opens a menu that lists them; picking a row acts like a click on that marker. | `'spiderfy'` |
 
 ## `markers` — Legibility thresholds
 
@@ -11630,6 +11676,7 @@ inside the container. Render it yourself to offer the same menu from a host surf
 | `className` | Classes in addition to `m3d-menu-panel` (anchoring variant: row menu, etc.). | — |
 | `style` | Panel position. The CSS default anchors it to the cursor; a menu opened under a specific button (marker list) provides its `left`/`top` here in container px. | — |
 | `panelRef` | Access to the panel node. Needed by a host that handles outside-click dismissal itself (`useDismiss` tests a `contains`): without this ref, clicking an item would be seen as “outside” and would close the menu before the action. | — |
+| `autoFocus` | Focuses the first entry — keep it for a menu opened from the keyboard. | `false` |
 
 A `MenuItem` is either `{ separator: true }` or `{ label, icon?, hint?, swatch?, disabled?, danger?, onSelect?, children? }`:
 `hint` = secondary text aligned right; `swatch` = colour dot in the icon slot; `disabled` =

@@ -9,7 +9,7 @@ import { markerGroupId } from '../../search/registry'
 import type { SearchEntry, SearchGroup } from '../../search/types'
 import { markerColorOf } from '../../theme/colors'
 import type { MapTheme } from '../../theme/types'
-import type { MenuItem } from '../components/ContextMenu'
+import type { MenuItem } from '../../menu'
 
 /** Ce que les registres (sélection, recherche) lisent du rendu courant — via `latest`. */
 type MarkerRegistriesSnapshot<T> = {

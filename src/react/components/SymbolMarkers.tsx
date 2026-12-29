@@ -4,7 +4,7 @@ import type { ShapeSymbol } from '../../layers/DrawLayer'
 import type { LatLng } from '../../shared'
 import type { SymbolCatalog, SymbolRenderer } from '../../symbols/types'
 import { useConfig, useLabels } from '../context'
-import type { MenuItem } from './ContextMenu'
+import type { MenuItem } from '../../menu'
 import { MarkerLayer, type MarkerLayerProps, svgToDataUri } from './MarkerLayer'
 
 /** Symbole posé, tel que le fournit la couche de dessin. */

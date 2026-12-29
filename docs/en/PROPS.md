@@ -600,6 +600,7 @@ inside the container. Render it yourself to offer the same menu from a host surf
 | `className` | Classes in addition to `m3d-menu-panel` (anchoring variant: row menu, etc.). | — |
 | `style` | Panel position. The CSS default anchors it to the cursor; a menu opened under a specific button (marker list) provides its `left`/`top` here in container px. | — |
 | `panelRef` | Access to the panel node. Needed by a host that handles outside-click dismissal itself (`useDismiss` tests a `contains`): without this ref, clicking an item would be seen as “outside” and would close the menu before the action. | — |
+| `autoFocus` | Focuses the first entry — keep it for a menu opened from the keyboard. | `false` |
 
 A `MenuItem` is either `{ separator: true }` or `{ label, icon?, hint?, swatch?, disabled?, danger?, onSelect?, children? }`:
 `hint` = secondary text aligned right; `swatch` = colour dot in the icon slot; `disabled` =

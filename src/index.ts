@@ -313,7 +313,7 @@ export { useZoomGate } from './react/hooks/useZoomGate'
 /** Surface de regroupement commune — montée par `<Map cluster>`. */
 export { ClusterSurface } from './react/components/ClusterSurface'
 export type { ClusterChrome, ClusterSurfaceProps } from './react/components/ClusterSurface'
-export type { ClusterContributor, ClusterPlacement, ClusterPoint } from './core/ClusterRegistry'
+export type { ClusterContributor, ClusterPlacement, ClusterPoint, ClusterRow } from './core/ClusterRegistry'
 export { useLiveData } from './react/hooks/useLiveData'
 export { useDrawing } from './react/hooks/useDrawing'
 export { useLens } from './react/hooks/useLens'
@@ -503,7 +503,7 @@ export { RemoveButton } from './react/components/RemoveButton'
 export type { RemoveButtonProps } from './react/components/RemoveButton'
 export { REMOVE_ICON_PATH } from './core/removeButton'
 export { ContextMenu } from './react/components/ContextMenu'
-export type { MenuItem } from './react/components/ContextMenu'
+export type { MenuItem } from './menu'
 export type { BuildingHit, BuildingHighlight, BuildingInfo, BuildingRef } from './core/MapEngine'
 
 // ── Moteur de relations (liens par tags + routage réel) ──

@@ -599,6 +599,7 @@ surface hôte.
 | `className` | Classes en plus de `m3d-menu-panel` (variante d'ancrage : menu de ligne, etc.). | — |
 | `style` | Position du panneau. Le défaut CSS l'ancre au curseur ; un menu ouvert sous un bouton précis (liste de markers) fournit ici ses `left`/`top` en px conteneur. | — |
 | `panelRef` | Accès au nœud du panneau. Nécessaire à un hôte qui gère lui-même la fermeture au clic extérieur (`useDismiss` teste un `contains`) : sans ce ref, le clic sur un item serait vu comme « dehors » et refermerait le menu avant l'action. | — |
+| `autoFocus` | Donne le focus à la première entrée — à réserver à un menu ouvert au clavier. | `false` |
 
 Un `MenuItem` est soit `{ separator: true }`, soit `{ label, icon?, hint?, swatch?, disabled?, danger?, onSelect?, children? }` :
 `hint` = texte secondaire aligné à droite ; `swatch` = pastille de couleur dans le slot d'icône ;

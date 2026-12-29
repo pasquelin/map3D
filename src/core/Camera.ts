@@ -170,7 +170,7 @@ export class Camera {
    * effet dès que deux cibles alternaient, et surtout aveugle à `heightEpoch` : après une
    * bascule 2D/3D, un vol se clampait encore sur l'ancienne surface.
    */
-  private clampAltitude(p: LatLng, altitude: number): number {
+  clampAltitude(p: LatLng, altitude: number): number {
     const ground = this.projection.sampleGroundHeightCached(p)
     return Math.max(Math.min(altitude, this.maxAltitude), (ground ?? 0) + this.config.camera.minGroundClearance)
   }
