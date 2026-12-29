@@ -495,6 +495,9 @@ To keep a chosen marker visible inside its group, repeat it in a `core` layer (s
 Alone, it is drawn on top. Inside a cluster chip, it becomes the centre, at its exact position, and the ring counts
 the others.
 
+`cluster={{ enabled: false, core: true, coreMinZoom: 16 }}` keeps this centre for close views. Below this zoom, the
+chip stays ordinary: the total in the centre, and the chosen marker counted with the others.
+
 `inseparable: 'list'` turns the fan off:
 
 ```tsx
