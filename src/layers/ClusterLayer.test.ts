@@ -2,9 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { WORLD_BOUNDS } from '../core/bounds'
 import { DEG2RAD, M_PER_DEG, metersPerPixelAtZoom } from '../core/math'
 import type { MarkerData } from '../data/types'
-import { ClusterEngine, clusterInfoFromCounts, spiderfyLayout } from './ClusterLayer'
+import { ClusterEngine, clusterInfoFromCounts, fitsOneCluster, spiderfyLayout } from './ClusterLayer'
 
 const AT = { lat: 48.86, lng: 2.34 }
+
+describe('fitsOneCluster', () => {
+  // 60 px à 0,1 m/px : un disque de 6 m.
+  const fits = (northMeters: number) => fitsOneCluster([AT, { ...AT, lat: AT.lat + northMeters / M_PER_DEG }], 60, 0.1)
+
+  it('dit si les points restent dans le même disque écran', () => {
+    expect([0, 5, 7].map(fits)).toEqual([true, true, false])
+    expect(fitsOneCluster([], 60, 0.1)).toBe(true)
+  })
+})
 
 describe('clusterInfoFromCounts', () => {
   it('totalise et trie les types par compte décroissant', () => {

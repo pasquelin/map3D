@@ -11,7 +11,7 @@ import type { RoutingPresets } from '../config/types'
 import { formatLabel } from '../labels/mergeLabels'
 import { makeDistanceFormatter } from '../labels/measure'
 import type { MapLabels } from '../labels/types'
-import type { MenuItem } from '../react/components/ContextMenu'
+import type { MenuItem } from '../menu'
 import { matchesSelector, selectTargets } from './core/selection'
 import type { MapPoint, RelationRule } from './core/types'
 

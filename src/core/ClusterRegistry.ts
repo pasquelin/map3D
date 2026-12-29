@@ -1,6 +1,8 @@
 import type { MarkerData } from '../data/types'
+import type { MenuItem } from '../menu'
 import type { LatLng } from '../shared'
-import { ProviderRegistry } from './ProviderRegistry'
+import { ChangeNotifier, ProviderRegistry } from './ProviderRegistry'
+import type { PickModifiers } from './Selectables'
 
 /**
  * Un point contribué au regroupement commun, muni d'une clé UNIQUE à l'échelle de
@@ -43,6 +45,25 @@ function samePlacement(a: ClusterPlacement, b: ClusterPlacement): boolean {
   return true
 }
 
+/** Un marker, tel que sa couche le présente dans la liste d'une pastille inséparable. */
+export type ClusterRow = {
+  label: string
+  /** Photo, prioritaire sur `icon`. */
+  avatar?: string
+  /** Icône (URL ou data-URI). */
+  icon?: string
+  /** Couleur du type : cercle de l'icône, ou pastille quand il n'y a pas d'image. */
+  color: string
+  /**
+   * Rejoue le clic sur ce marker : mêmes rappels de l'hôte. Rend le menu du marker, que
+   * la surface ouvre à la place de la liste — la couche ne pose pas ce marker, elle n'a
+   * donc aucun nœud où l'accrocher. Tableau vide : rien à ouvrir.
+   */
+  activate(modifiers: PickModifiers): MenuItem[]
+  /** Menu du marker, sans l'effet du clic : relu tant qu'il est ouvert. */
+  menu(): MenuItem[]
+}
+
 /**
  * Une couche qui participe au regroupement commun.
  *
@@ -67,6 +88,17 @@ export type ClusterContributor = {
   idOf(m: MarkerData): string | number
   /** Applique le placement décidé. Appelé hors cycle React — passer par des refs. */
   place(placement: ClusterPlacement): void
+  /**
+   * Ligne d'un point dans la liste d'une pastille (`clustering.inseparable: 'list'`).
+   * Absente, le point est listé par son titre, sans action.
+   */
+  row?(m: MarkerData): ClusterRow
+  /**
+   * Présent, la couche ne donne rien à regrouper : elle met en avant des markers d'autres
+   * couches, reconnus par leur id. Celui qu'une pastille agrège en devient le centre, à ce
+   * diamètre (px), et la couche ne le pose plus.
+   */
+  coreSize?(): number
 }
 
 /**
@@ -82,6 +114,9 @@ export type ClusterContributor = {
  * décisions. Le calcul vit dans la surface de clusters, seule à connaître la caméra.
  */
 export class ClusterRegistry extends ProviderRegistry<ClusterContributor> {
+  /** Les lignes (`row`) ont changé sans que les points bougent : rien à regrouper. */
+  readonly rows = new ChangeNotifier()
+
   /** Dernier placement diffusé, par couche — cf. `place`. */
   private readonly last = new WeakMap<ClusterContributor, ClusterPlacement>()
 
@@ -89,7 +124,21 @@ export class ClusterRegistry extends ProviderRegistry<ClusterContributor> {
   allPoints(): ClusterPoint[] {
     const out: ClusterPoint[] = []
     for (const owner of this.providers) {
+      if (owner.coreSize) continue
       for (const marker of owner.points()) out.push({ uid: `${owner.key}/${owner.idOf(marker)}`, marker, owner })
+    }
+    return out
+  }
+
+  /** Markers mis en avant par les couches `coreSize`, par id. */
+  corePoints(): Map<string | number, ClusterPoint> {
+    const out = new Map<string | number, ClusterPoint>()
+    for (const owner of this.providers) {
+      if (!owner.coreSize) continue
+      for (const marker of owner.points()) {
+        const id = owner.idOf(marker)
+        out.set(id, { uid: `${owner.key}/${id}`, marker, owner })
+      }
     }
     return out
   }

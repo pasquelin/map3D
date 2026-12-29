@@ -433,6 +433,7 @@ export const CONFIG_LABELS: Readonly<Record<string, string>> = {
   'clustering.maxZoom': 'zoom max de regroupement',
   'clustering.levelQuantization': 'quantification du zoom',
   'clustering.spiderfyZoom': 'zoom d’éclatement',
+  'clustering.inseparable': 'markers inséparables',
   'markers.staticMinZoom': 'zoom mini du décor',
 
   // ── data ───────────────────────────────────────────────────────────────────

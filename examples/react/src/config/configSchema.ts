@@ -304,6 +304,7 @@ const CONFIG_META: Readonly<Record<string, LeafMeta>> = {
   'clustering.radius': { min: 0, max: 200, step: 1 },
   'clustering.minPoints': { min: 2, max: 20, step: 1 },
   'clustering.levelQuantization': { min: 1, max: 8, step: 1 },
+  'clustering.inseparable': { kind: 'list', options: { éventail: 'spiderfy', liste: 'list' } },
 
   // ⑧ data ────────────────────────────────────────────────────────────────────
   // Lues au montage des composants qui les consomment (TagFilter, DrawSettings,

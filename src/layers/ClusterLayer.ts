@@ -2,9 +2,11 @@ import { defaultConfig } from '../config/defaultConfig'
 import type { InteractionConfig } from '../config/types'
 import Supercluster from 'supercluster'
 import type { Bounds, LatLng } from '../shared'
+import { boundsOfLatLngs } from '../core/bounds'
 import { offsetLatLng } from '../core/geodesy'
 import { clamp, metersPerPixelAtZoom, RAD2DEG } from '../core/math'
 import type { MarkerData } from '../data/types'
+import { haversineMeters } from '../relations/core/geo'
 
 export type ClusterInfo = {
   total: number
@@ -12,6 +14,11 @@ export type ClusterInfo = {
   /** Types présents, triés par compte décroissant (dominant en premier). */
   types: string[]
   position: LatLng
+  /**
+   * Marker mis en avant, au centre à la place du total (cf. `cluster.core` d'une couche).
+   * `counts` et `types` ne portent alors que les autres ; `total` le compte toujours.
+   */
+  core?: { id: string | number; type: string; image: string; size: number; attention: boolean }
 }
 
 /**
@@ -23,6 +30,17 @@ export function clusterInfoFromCounts(counts: Record<string, number>, position: 
   const total = Object.values(counts).reduce((s, n) => s + n, 0)
   const types = Object.keys(counts).sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0))
   return { total, counts, types, position }
+}
+
+/**
+ * Ces points tiennent-ils tous dans un même disque de regroupement, vus du dessus à cette
+ * résolution ? La diagonale du cadre majore toutes les distances : `true` est une certitude.
+ */
+export function fitsOneCluster(points: Iterable<LatLng>, radiusPx: number, metersPerPixel: number): boolean {
+  const b = boundsOfLatLngs(points)
+  if (!b) return true
+  const diagonal = haversineMeters({ lat: b.north, lng: b.west }, { lat: b.south, lng: b.east })
+  return diagonal < radiusPx * metersPerPixel
 }
 
 export type ClusterEntry =
@@ -156,6 +174,12 @@ export class ClusterEngine {
     return this.index.getClusterExpansionZoom(clusterId)
   }
 
+  /** Palier de regroupement lu à ce zoom — au-delà de `maxZoom`, chaque point est seul. */
+  levelAt(zoom: number): number {
+    const q = Math.max(1, Math.round(this.options.levelQuantization ?? 1))
+    return clamp(Math.round(zoom / q) * q, 0, this.options.maxZoom + 1)
+  }
+
   /** Ids des markers feuilles d'un cluster (mémoïsés — appelé à ~11 Hz au zoom
    *  max par l'auto-éventail, et au survol par l'infobulle de cluster). */
   leafMarkerIds(clusterId: number): (string | number)[] {
@@ -170,8 +194,7 @@ export class ClusterEngine {
 
   getClusters(bounds: Bounds, zoom: number): ClusterEntry[] {
     if (!this.index) return []
-    const q = Math.max(1, Math.round(this.options.levelQuantization ?? 1))
-    const z = clamp(Math.round(zoom / q) * q, 0, this.options.maxZoom + 1)
+    const z = this.levelAt(zoom)
 
     const bbox: [number, number, number, number] = [bounds.west, bounds.south, bounds.east, bounds.north]
     const features = this.index.getClusters(bbox, z)
