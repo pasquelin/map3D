@@ -397,12 +397,14 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
         forEachLeaf(bin.members, (p) => {
           const id = p.owner.idOf(p.marker)
           placementOf(p.owner).absorbed.add(id)
-          if (core || !cores.has(id)) return
-          core = cores.get(id)
+          const front = cores.get(id)
+          if (!front) return
+          placementOf(front.owner).absorbed.add(front.owner.idOf(front.marker))
+          if (core || view.zoom < (front.owner.coreMinZoom ?? 0)) return
+          core = front
           coreType = p.marker.type
         })
         const cluster = core ? withCore(bin.counts, core, coreType) : clusterInfoFromCounts(bin.counts, bin.position)
-        if (core) placementOf(core.owner).absorbed.add(core.owner.idOf(core.marker))
         items.push({ id: key, position: cluster.position, animateEnter: solo ? undefined : false })
         nodes.set(key, { cluster, members: bin.members })
       }
@@ -417,7 +419,8 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
     // Pendant un pan où le regroupement ne change pas, le recompute à ~11 Hz ne
     // re-rend AUCUN portail — et la détection elle-même n'alloue rien.
     signature.begin(dataRevRef.current)
-    for (const [k, n] of nodes) signature.add(k, n.cluster.total)
+    // Signe : le même groupe change de dessin quand `coreMinZoom` est franchi.
+    for (const [k, n] of nodes) signature.add(k, n.cluster.core ? -n.cluster.total : n.cluster.total)
     signature.end()
 
     // Les pastilles viennent d'être recréées (clés neuves) : réappliquer la sélection,

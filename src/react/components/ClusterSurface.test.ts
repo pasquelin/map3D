@@ -117,7 +117,7 @@ type Layer = {
   id?: string
   icon?: (m: MarkerData) => string
   size?: number
-  cluster?: { enabled: boolean; core?: boolean }
+  cluster?: { enabled: boolean; core?: boolean; coreMinZoom?: number }
   points: MarkerData[]
   onSelect?: (m: unknown) => void
   menu?: (m: MarkerData) => MenuItem[]
@@ -519,12 +519,54 @@ describe('marker mis en avant (`cluster.core`)', () => {
     expect(container.querySelectorAll('.m3d-sonar')).toHaveLength(1)
   })
 
+  it('le survol du centre n’est pas celui de la part, même d’un seul type', () => {
+    const points = [event('e1'), event('e2', north(1))]
+    setup(17)
+    render([{ points }, chosen(points, 'e1')], { inseparable: 'list' })
+
+    expect(container.querySelector<SVGElement>('.m3d-cluster-core')!.style.pointerEvents).toBe('')
+  })
+
   it('seul de son type, il ne laisse aucune part vide', () => {
     const points = [event('e1'), marker('a1', north(1))]
     setup(17)
     render([{ points }, chosen(points, 'e1')], { inseparable: 'list' })
 
     expect(segments()).toEqual(['1'])
+  })
+
+  it('sous `coreMinZoom`, la pastille reste ordinaire : total au centre, tout est compté, rien par-dessus', () => {
+    const points = [event('e1'), event('e2', north(1)), marker('a1', north(2))]
+    const front = { ...chosen(points, 'e1'), cluster: { enabled: false, core: true, coreMinZoom: 18 } }
+    setup(17)
+    render([{ points }, front], { inseparable: 'list' })
+
+    expect(images()).toHaveLength(0)
+    expect(container.querySelector('.m3d-cluster-core')!.textContent).toBe('3')
+    expect(segments().sort()).toEqual(['1', '2'])
+    expect(container.querySelectorAll('.m3d-marker-img')).toHaveLength(0)
+    expect(container.querySelectorAll('.m3d-sonar')).toHaveLength(0)
+
+    render([{ points }, { ...front, cluster: { ...front.cluster, coreMinZoom: 16 } }], { inseparable: 'list' })
+    expect(images()).toHaveLength(1)
+  })
+
+  it('franchir `coreMinZoom` redessine la pastille, même à regroupement égal', async () => {
+    const points = [event('e1'), marker('a1', north(1))]
+    setup(15)
+    render([{ points }, { ...chosen(points, 'e1'), cluster: { enabled: false, core: true, coreMinZoom: 16 } }], {
+      inseparable: 'list',
+    })
+    expect(images()).toHaveLength(0)
+
+    engine.camera.jumpTo(PARIS, altitudeForZoom(17))
+    engine.threeCamera.updateMatrixWorld()
+    await act(async () => {
+      engine.listeners.forEach((fn) => fn())
+      await new Promise((done) => setTimeout(done, 200))
+    })
+    nodes()
+    expect(images()).toHaveLength(1)
   })
 
   it('hors pastille, sa couche le pose', () => {
