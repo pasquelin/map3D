@@ -660,10 +660,11 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
       const point = byUidRef.current.get(uid)
       if (!point) return []
       const row = point.owner.row?.(point.marker)
-      if (!row) return [{ label: markerName(point.marker), disabled: true }]
+      if (!row) return [{ id: uid, label: markerName(point.marker), disabled: true }]
       const { avatar, icon, color } = row
       return [
         {
+          id: uid,
           label: row.label,
           icon: avatar || icon ? <Swatch avatar={avatar} icon={icon} color={color} /> : undefined,
           swatch: color,

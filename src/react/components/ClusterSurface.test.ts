@@ -397,6 +397,23 @@ describe('ClusterSurface — pastille inséparable', () => {
     expect(document.activeElement).not.toBe(chip())
   })
 
+  it('au clavier, garde le focus sur la même ligne quand les données bougent', () => {
+    setup(15)
+    const points = [marker('a'), marker('b'), marker('c')]
+    render([{ points }], { inseparable: 'list' })
+    fire(chip(), 'keydown', { key: 'Enter' })
+    fire(rows()[0]!, 'keydown', { key: 'ArrowDown' })
+    fire(rows()[1]!, 'keydown', { key: 'ArrowDown' })
+    const third = rows()[2]!
+    render([{ points: [...points] }], { inseparable: 'list' })
+    act(() => engine.clusters.rows.itemsChanged())
+    expect(document.activeElement).toBe(third)
+    render([{ points: points.slice(1) }], { inseparable: 'list' })
+    expect(rows()).toHaveLength(2)
+    expect(document.activeElement).toBe(third)
+    expect(rows()[1]).toBe(third)
+  })
+
   // 200 m : séparables. 2 m : jamais, le zoom maximal en montre toujours moins que le rayon.
   it.each([18, 30])('zoome tant que le zoom sépare, liste sinon (maxZoom %i)', (maxZoom) => {
     setup(14)

@@ -3527,6 +3527,7 @@ type MeasureTool = 'measure';
 type MenuItem = {
   separator: true;
 } | {
+  id?: string;
   icon?: ReactNode;
   label: string;
   hint?: ReactNode;

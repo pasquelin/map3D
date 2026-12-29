@@ -4,6 +4,8 @@ import type { ReactNode } from 'react'
 export type MenuItem =
   | { separator: true }
   | {
+      /** Identité de l'entrée quand la liste change menu ouvert — absente, son libellé et son rang. */
+      id?: string
       icon?: ReactNode
       label: string
       /** Texte secondaire aligné à droite (compteur, valeur atteinte…). */

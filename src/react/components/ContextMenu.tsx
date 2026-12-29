@@ -4,6 +4,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -39,7 +40,7 @@ export type ContextMenuProps = {
  * site qui referme un niveau la charge de penser aux deux setters, sans que le typage
  * ne le rappelle : l'affichage et le focus clavier auraient divergé en silence.
  */
-type OpenState = { index: number; items: MenuItem[]; byKey: boolean }
+type OpenState = { key: string; byKey: boolean }
 
 type LevelProps = {
   items: MenuItem[]
@@ -51,6 +52,9 @@ type LevelProps = {
 }
 
 const isActionable = (it: MenuItem): boolean => !it.separator && !it.disabled
+
+/** Reste celle de l'entrée quand la liste change menu ouvert. */
+const keyOf = (it: MenuItem, i: number): string => (it.separator ? `sep-${i}` : (it.id ?? it.label + i))
 
 const hasChildren = (it: MenuItem): boolean =>
   !it.separator && (typeof it.children === 'function' || !!it.children?.length)
@@ -67,8 +71,11 @@ function MenuLevel({ items, onClose, onExit, autoFocus }: LevelProps) {
   const labels = useLabels()
   const [open, setOpen] = useState<OpenState | null>(null)
   /** Item porteur du tabIndex (roving) — le focus ne bouge qu'au clavier. */
-  const [active, setActive] = useState(() => items.findIndex(isActionable))
+  const [activeKey, setActiveKey] = useState<string | null>(null)
+  const kept = items.findIndex((it, i) => isActionable(it) && keyOf(it, i) === activeKey)
+  const active = kept >= 0 ? kept : items.findIndex(isActionable)
   const refs = useRef<(HTMLDivElement | null)[]>([])
+  const focused = useRef(false)
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const cancelHover = useCallback(() => {
@@ -80,16 +87,29 @@ function MenuLevel({ items, onClose, onExit, autoFocus }: LevelProps) {
   // Un timer encore armé après démontage ouvrirait un sous-menu sur un niveau mort.
   useEffect(() => cancelHover, [cancelHover])
 
-  const focusAt = useCallback((i: number) => {
-    setActive(i)
-    refs.current[i]?.focus({ preventScroll: true })
-  }, [])
+  const focusAt = useCallback(
+    (i: number) => {
+      setActiveKey(keyOf(items[i]!, i))
+      refs.current[i]?.focus({ preventScroll: true })
+    },
+    [items],
+  )
 
+  // À l'ouverture, puis seulement si la ligne qui avait le focus a disparu : les données
+  // bougent menu ouvert, et le focus ne doit pas quitter la ligne choisie.
   useEffect(() => {
     if (!autoFocus) return
-    const first = items.findIndex(isActionable)
-    if (first >= 0) refs.current[first]?.focus({ preventScroll: true })
-  }, [autoFocus, items])
+    const row = refs.current[active]
+    if (!row || (focused.current && row.ownerDocument.activeElement !== row.ownerDocument.body)) return
+    focused.current = true
+    row.focus({ preventScroll: true })
+  }, [autoFocus, items, active])
+
+  // Relu avec les entrées : un sous-menu ouvert suit les données, et se ferme avec sa ligne.
+  const openItems = useMemo(() => {
+    const parent = open && items.find((it, i) => isActionable(it) && keyOf(it, i) === open.key)
+    return parent ? childrenOf(parent) : null
+  }, [open, items])
 
   /** Déplace le focus au prochain item actionnable, en bouclant et en sautant séparateurs et items inertes. */
   const move = useCallback(
@@ -109,9 +129,8 @@ function MenuLevel({ items, onClose, onExit, autoFocus }: LevelProps) {
   const openChildren = useCallback(
     (i: number, it: MenuItem, byKeyboard: boolean) => {
       cancelHover()
-      const kids = childrenOf(it)
       // `byKey` : seul un niveau ouvert au clavier réclame le focus.
-      setOpen(kids ? { index: i, items: kids, byKey: byKeyboard } : null)
+      setOpen({ key: keyOf(it, i), byKey: byKeyboard })
     },
     [cancelHover],
   )
@@ -159,12 +178,12 @@ function MenuLevel({ items, onClose, onExit, autoFocus }: LevelProps) {
   return (
     <>
       {items.map((it, i) => {
-        if (it.separator) return <div className="m3d-menu-sep" key={`sep-${i}`} />
+        if (it.separator) return <div className="m3d-menu-sep" key={keyOf(it, i)} />
         const branch = hasChildren(it)
-        const expanded = open?.index === i
+        const expanded = !!openItems && open?.key === keyOf(it, i)
         return (
           <div
-            key={it.label + i}
+            key={keyOf(it, i)}
             ref={(el) => {
               refs.current[i] = el
             }}
@@ -209,7 +228,7 @@ function MenuLevel({ items, onClose, onExit, autoFocus }: LevelProps) {
             {branch && <span className="m3d-menu-arrow">{labels.glyphs.submenu}</span>}
             {expanded && (
               <SubMenu
-                items={open.items}
+                items={openItems}
                 onClose={onClose}
                 autoFocus={open.byKey}
                 onExit={() => {
