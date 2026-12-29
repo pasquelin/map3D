@@ -13,6 +13,7 @@ export const CSS_MARKERS = `/* Sprite d'ancre — PARTAGÉ par le marker et le c
 .m3d-marker,.m3d-cluster{position:relative;cursor:pointer;
   width:var(--m3d-sprite);height:var(--m3d-sprite);
   margin:calc(var(--m3d-sprite) / -2) 0 0 calc(var(--m3d-sprite) / -2)}
+.m3d-cluster-chosen{clip-path:circle(50%)}
 .m3d-marker > svg,.m3d-cluster > svg{width:100%;height:100%;display:block;overflow:visible}
 
 .m3d-marker-node{position:absolute;left:0;top:0}

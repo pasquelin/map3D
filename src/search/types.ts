@@ -1,4 +1,4 @@
-import type { MenuItem } from '../react/components/ContextMenu'
+import type { MenuItem } from '../menu'
 import type { Bounds, LatLng } from '../shared'
 
 /**

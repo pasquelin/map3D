@@ -8,7 +8,7 @@ code (`pnpm api:doc`): it cannot describe an API that no longer exists.
 To learn, start with the [guides](README.md). For default values, see
 [CONFIG.md](CONFIG.md), [THEME.md](THEME.md), [LABELS.md](LABELS.md) and [PROPS.md](PROPS.md).
 
-## Entry point `@pasquelin/map3d` — 534 exports
+## Entry point `@pasquelin/map3d` — 535 exports
 
 ### Components (38)
 
@@ -65,7 +65,7 @@ function ClusterSurface({ enabled, size, ...chrome }: ClusterSurfaceProps): impo
 
 function Confirm({ message, confirmLabel, cancelLabel, danger, onConfirm, onCancel }: ConfirmProps): import("react").ReactPortal;
 
-function ContextMenu({ items, header, onClose, className, style, panelRef }: ContextMenuProps): import("react").JSX.Element;
+function ContextMenu({ items, header, onClose, className, style, panelRef, autoFocus }: ContextMenuProps): import("react").JSX.Element;
 
 function DefaultCluster({ cluster, theme, typeIcon, typeLabel, satelliteTip, onSegmentHover, }: DefaultClusterProps): import("react").JSX.Element;
 
@@ -356,6 +356,7 @@ class Camera {
   isFlying(tag?: string): boolean;
   getState(): CameraState;
   getPose(): CameraState;
+  clampAltitude(p: LatLng, altitude: number): number;
   jumpTo(p: LatLng, altitude: number): void;
   jumpToPose(pose: CameraState): void;
   flyToPose(pose: CameraState, opts?: FlyOptions): void;
@@ -387,6 +388,7 @@ class ClusterEngine {
   constructor(options: ClusterOptions);
   load(markers: Iterable<MarkerData>, idOf?: (m: MarkerData) => string | number): void;
   expansionZoom(clusterId: number): number;
+  levelAt(zoom: number): number;
   leafMarkerIds(clusterId: number): (string | number)[];
   getClusters(bounds: Bounds, zoom: number): ClusterEntry[];
 }
@@ -1106,7 +1108,7 @@ const WHEEL_SURFACE_ATTR = "data-m3d-wheel-surface";
 
 </details>
 
-### Types (315)
+### Types (316)
 
 | Name | Guide | Source |
 |---|---|---|
@@ -1162,6 +1164,7 @@ const WHEEL_SURFACE_ATTR = "data-m3d-wheel-surface";
 | `ClusteringConfig` | — | [src/config/types/clustering.ts](https://github.com/pasquelin/map3D/blob/main/src/config/types/clustering.ts) |
 | `ClusterPlacement` | [ENGINE.md](ENGINE.md) | [src/core/ClusterRegistry.ts](https://github.com/pasquelin/map3D/blob/main/src/core/ClusterRegistry.ts) |
 | `ClusterPoint` | — | [src/core/ClusterRegistry.ts](https://github.com/pasquelin/map3D/blob/main/src/core/ClusterRegistry.ts) |
+| `ClusterRow` | [ENGINE.md](ENGINE.md) | [src/core/ClusterRegistry.ts](https://github.com/pasquelin/map3D/blob/main/src/core/ClusterRegistry.ts) |
 | `ClusterSurfaceProps` | — | [src/react/components/ClusterSurface.tsx](https://github.com/pasquelin/map3D/blob/main/src/react/components/ClusterSurface.tsx) |
 | `ConfirmProps` | — | [src/react/components/Confirm.tsx](https://github.com/pasquelin/map3D/blob/main/src/react/components/Confirm.tsx) |
 | `ControlGroup` | — | [src/react/components/MapControls.tsx](https://github.com/pasquelin/map3D/blob/main/src/react/components/MapControls.tsx) |
@@ -1260,7 +1263,7 @@ const WHEEL_SURFACE_ATTR = "data-m3d-wheel-surface";
 | `MapTheme` | [THEME.md](THEME.md) | [src/theme/types.ts](https://github.com/pasquelin/map3D/blob/main/src/theme/types.ts) |
 | `MapView` | [ENGINE.md](ENGINE.md) | [src/core/Layer.ts](https://github.com/pasquelin/map3D/blob/main/src/core/Layer.ts) |
 | `MarkerColor` | — | [src/theme/types.ts](https://github.com/pasquelin/map3D/blob/main/src/theme/types.ts) |
-| `MarkerData` | [PLUGINS.md](PLUGINS.md) | [src/data/types.ts](https://github.com/pasquelin/map3D/blob/main/src/data/types.ts) |
+| `MarkerData` | [MARKERS.md](MARKERS.md) | [src/data/types.ts](https://github.com/pasquelin/map3D/blob/main/src/data/types.ts) |
 | `MarkerLayerDecl` | [CATALOG.md](CATALOG.md) | [src/react/components/MarkerLayer.tsx](https://github.com/pasquelin/map3D/blob/main/src/react/components/MarkerLayer.tsx) |
 | `MarkerLayerProps` | [CATALOG.md](CATALOG.md) | [src/react/components/MarkerLayer.tsx](https://github.com/pasquelin/map3D/blob/main/src/react/components/MarkerLayer.tsx) |
 | `MarkerListAction` | — | [src/react/components/MarkerList.tsx](https://github.com/pasquelin/map3D/blob/main/src/react/components/MarkerList.tsx) |
@@ -1270,7 +1273,7 @@ const WHEEL_SURFACE_ATTR = "data-m3d-wheel-surface";
 | `MarkersSpec` | [MARKERS.md](MARKERS.md) | [src/react/mapConfig.ts](https://github.com/pasquelin/map3D/blob/main/src/react/mapConfig.ts) |
 | `MatrixEntry` | [RELATIONS.md](RELATIONS.md) | [src/relations/providers/RoutingProvider.ts](https://github.com/pasquelin/map3D/blob/main/src/relations/providers/RoutingProvider.ts) |
 | `MeasureTool` | — | [src/layers/DrawLayer.ts](https://github.com/pasquelin/map3D/blob/main/src/layers/DrawLayer.ts) |
-| `MenuItem` | [BUILDINGS.md](BUILDINGS.md) | [src/react/components/ContextMenu.tsx](https://github.com/pasquelin/map3D/blob/main/src/react/components/ContextMenu.tsx) |
+| `MenuItem` | [BUILDINGS.md](BUILDINGS.md) | [src/menu.ts](https://github.com/pasquelin/map3D/blob/main/src/menu.ts) |
 | `MilSymAffiliation` | — | [src/symbols/providers/milSymCatalog.ts](https://github.com/pasquelin/map3D/blob/main/src/symbols/providers/milSymCatalog.ts) |
 | `MilSymEntry` | [SYMBOLS.md](SYMBOLS.md) | [src/symbols/providers/milSymCatalog.ts](https://github.com/pasquelin/map3D/blob/main/src/symbols/providers/milSymCatalog.ts) |
 | `MilSymRendererOptions` | — | [src/symbols/providers/milSymRenderer.ts](https://github.com/pasquelin/map3D/blob/main/src/symbols/providers/milSymRenderer.ts) |
@@ -1768,6 +1771,8 @@ type ClusterContributor = {
   points(): readonly MarkerData[];
   idOf(m: MarkerData): string | number;
   place(placement: ClusterPlacement): void;
+  row?(m: MarkerData): ClusterRow;
+  coreSize?(): number;
 };
 
 type ClusterEntry = {
@@ -1789,6 +1794,13 @@ type ClusterInfo = {
   counts: Record<string, number>;
   types: string[];
   position: LatLng;
+  core?: {
+    id: string | number;
+    type: string;
+    image: string;
+    size: number;
+    attention: boolean;
+  };
 };
 
 type ClusteringConfig = {
@@ -1797,6 +1809,7 @@ type ClusteringConfig = {
   maxZoom: number;
   levelQuantization: number;
   spiderfyZoom: number;
+  inseparable: 'spiderfy' | 'list';
 };
 
 type ClusterPlacement = {
@@ -1808,6 +1821,15 @@ type ClusterPoint = {
   uid: string;
   marker: MarkerData;
   owner: ClusterContributor;
+};
+
+type ClusterRow = {
+  label: string;
+  avatar?: string;
+  icon?: string;
+  color: string;
+  activate(modifiers: PickModifiers): MenuItem[];
+  menu(): MenuItem[];
 };
 
 type ClusterSurfaceProps = {
@@ -3438,6 +3460,7 @@ type MarkerLayerProps<T> = {
   getId?: (p: MarkerData<T>) => string | number;
   cluster?: {
     enabled: boolean;
+    core?: boolean;
   };
   icon?: (p: MarkerData<T>) => string;
   typeLabel?: (type: string) => string;
@@ -3513,6 +3536,7 @@ type MeasureTool = 'measure';
 type MenuItem = {
   separator: true;
 } | {
+  id?: string;
   icon?: ReactNode;
   label: string;
   hint?: ReactNode;

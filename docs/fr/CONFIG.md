@@ -385,7 +385,8 @@ Ordre de rendu three.js (`renderOrder`) par **famille de couches** : les dessins
 | `clustering.minPoints` | En deçà, les points restent individuels. | `2` |
 | `clustering.maxZoom` | Zoom au-delà duquel le regroupement géographique s'arrête. | `18` |
 | `clustering.levelQuantization` | Quantification du zoom pour la stabilité des paliers de cluster : le zoom est arrondi au multiple de cette valeur avant de choisir le palier. | `1` |
-| `clustering.spiderfyZoom` | Zoom à partir duquel un cluster inséparable (points confondus) éclate en éventail au clic — le zoom max UTILE de la caméra, au-delà duquel elle entre dans le bâti 3D. `19` ≈ 76 m d'altitude. | `19` |
+| `clustering.spiderfyZoom` | Zoom le plus proche qu'un clic sur une pastille atteint. Un cluster inséparable (points confondus) y éclate en éventail, ou s'ouvre en liste (cf. `inseparable`). C'est le zoom max UTILE de la caméra, au-delà duquel elle entre dans le bâti 3D. `19` ≈ 76 m d'altitude. | `19` |
+| `clustering.inseparable` | Sort des markers qu'aucun zoom ne sépare. `'spiderfy'` : ils s'écartent en éventail, donc hors de leur vraie position. `'list'` : aucun marker ne bouge, le clic sur la pastille ouvre un menu qui les liste ; choisir une ligne agit comme un clic sur ce marker. | `'spiderfy'` |
 
 ## `markers` — Seuils de lisibilité
 

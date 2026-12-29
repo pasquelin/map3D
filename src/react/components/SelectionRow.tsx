@@ -1,6 +1,6 @@
 import { mdiClose, mdiCrosshairsGps, mdiEyeOffOutline } from '@mdi/js'
 import { type ReactNode, useId } from 'react'
-import { type MenuItem } from './ContextMenu'
+import type { MenuItem } from '../../menu'
 import { MapTooltip } from './MapTooltip'
 import { useRowMenu } from './RowMenu'
 import { UiIcon } from './UiIcon'

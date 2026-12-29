@@ -441,9 +441,10 @@ leurs types.
 
 | Où | Quoi |
 |---|---|
-| `config.clustering` | l'algorithme : `radius` (px écran), `minPoints`, `maxZoom`, `spiderfyZoom` |
+| `config.clustering` | l'algorithme : `radius` (px écran), `minPoints`, `maxZoom`, `spiderfyZoom`, `inseparable` (éventail ou liste) |
 | `<Map cluster>` | l'apparence : `icon`, `typeIcon`, `typeLabel`, `tooltip`, `size` — `false` coupe le regroupement |
 | `<MarkerLayer cluster={{ enabled: false }}>` | retire UNE couche du regroupement (un point de suivi qu'on veut toujours voir seul) |
+| `<MarkerLayer cluster={{ enabled: false, core: true }}>` | met en avant un marker d'une autre couche (même `id`) : il devient le centre de la pastille qui l'agrège |
 
 Le partage des rôles : la carte décide **où est le regroupement**, chaque couche décide
 **à quoi ressemblent ses markers** (icône, menu, infobulle, drag). Une couche ne pose
@@ -478,6 +479,42 @@ markers de plusieurs couches, rien ne garantit un `data` commun.
    `pedestrian.viewDistanceMeters`, la borne du `far` et de la fin du brouillard. Un
    overlay DOM garde sa taille écran quelle que soit la distance : sans cette borne, les
    alertes d'une ville à 700 km s'alignaient sur l'horizon au gabarit de celles d'en face.
+
+### Une liste au lieu de l'éventail
+
+Un marker qui signale une personne à secourir ne doit jamais quitter sa vraie position.
+Pour garder un marker choisi visible dans son groupe, répétez-le dans une couche `core` (même `id`) :
+
+```tsx
+<MarkerLayer
+  points={[{ ...chosen, new: true }]}
+  icon={bigIcon}
+  size={60}
+  cluster={{ enabled: false, core: true }}
+/>
+```
+
+Seul, il est posé par-dessus. Pris dans une pastille, il en devient le centre, à sa position exacte, et l'anneau
+compte les autres.
+
+`inseparable: 'list'` coupe l'éventail :
+
+```tsx
+<Map config={{ clustering: { inseparable: 'list' } }} />
+```
+
+- Une pastille que le zoom peut ouvrir garde son zoom au clic.
+- Quand aucun zoom ne la sépare (points confondus, zoom `spiderfyZoom` atteint, vue au
+  ras du sol), le clic ouvre au même endroit un menu avec un marker par ligne.
+- Une ligne montre l'icône de la couche (`icon`, ou `avatar`) et `MarkerData.title`. Sans
+  titre, elle montre `typeLabel(type)`, puis le type. Sans icône, elle montre la couleur du type.
+- Choisir une ligne agit comme un clic sur ce marker : `onSelect` de sa couche, puis son `menu`
+  s'il en a un.
+
+Le menu est celui des markers : flèches et Entrée au clavier, fermeture par Échap, par un clic
+ailleurs ou par la molette. Il suit la pastille quand la caméra bouge. Une longue liste passe en
+colonnes, sans défilement. Ses entrées suivent les données ; il se ferme si ses markers
+disparaissent.
 
 ### Apparence
 

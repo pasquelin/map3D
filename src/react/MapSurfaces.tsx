@@ -33,7 +33,7 @@ import {
 import { DrawLayer } from './components/DrawLayer'
 import type { DrawTool, EraseMode } from '../layers/DrawLayer'
 import type { SelectMode } from '../layers/draw/SelectionManager'
-import type { MenuItem } from './components/ContextMenu'
+import type { MenuItem } from '../menu'
 import { CameraReadout } from './components/CameraReadout'
 import { Attribution } from './components/Attribution'
 import { WatermarkLink } from './components/WatermarkLink'

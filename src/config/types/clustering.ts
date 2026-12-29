@@ -17,9 +17,18 @@ export type ClusteringConfig = {
   /** Quantification du zoom pour la stabilité des paliers de cluster. */
   levelQuantization: number
   /**
-   * Zoom à partir duquel un cluster inséparable (points confondus) éclate en
-   * éventail au clic — le zoom max UTILE de la caméra, au-delà duquel elle entre
+   * Zoom le plus proche qu'un clic sur une pastille atteint. Un cluster inséparable
+   * (points confondus) y éclate en éventail, ou s'ouvre en liste (cf. `inseparable`).
+   * C'est le zoom max UTILE de la caméra, au-delà duquel elle entre
    * dans le bâti 3D. `19` ≈ 76 m d'altitude.
    */
   spiderfyZoom: number
+  /**
+   * Sort des markers qu'aucun zoom ne sépare (points confondus, zoom maximal atteint).
+   *
+   * - `'spiderfy'` : ils s'écartent en éventail, donc hors de leur vraie position.
+   * - `'list'` : aucun marker ne bouge. Le clic sur la pastille ouvre un menu qui les
+   *   liste ; choisir une ligne agit comme un clic sur ce marker.
+   */
+  inseparable: 'spiderfy' | 'list'
 }

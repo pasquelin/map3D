@@ -29,8 +29,8 @@ type Tip = { label: string; count: number; color: string }
  *  Prend le thème en argument depuis que la géométrie y vit : les trois constantes
  *  de module qui la portaient (`RING_W`, `STROKE_W`, et la formule de rayon)
  *  doublaient `theme.clusters`, qui n'avait alors aucun consommateur. */
-export const defaultClusterRadius = (total: number, theme: MapTheme): number =>
-  theme.clusters.coreRadius(total) + theme.clusters.ringWidth
+export const defaultClusterRadius = ({ total, core }: ClusterInfo, theme: MapTheme): number =>
+  (core ? core.size / 2 : theme.clusters.coreRadius(total)) + theme.clusters.ringWidth
 
 /**
  * Cluster par défaut, en **donut** : un cœur portant le **nombre total** (couleur
@@ -47,7 +47,7 @@ export function DefaultCluster({
   satelliteTip = true,
   onSegmentHover,
 }: DefaultClusterProps) {
-  const { total, counts, types } = cluster
+  const { total, counts, types, core: chosen } = cluster
   const labels = useLabels()
   const [tip, setTip] = useState<Tip | null>(null)
   const config = useConfig()
@@ -59,7 +59,7 @@ export function DefaultCluster({
   const core = theme.colors.cluster // couleur PROPRE du cluster (indépendante des types)
 
   const { ringWidth: RING_W, strokeWidth: STROKE_W, segmentGap, startAngle, text, tip: tipTheme } = theme.clusters
-  const ro = defaultClusterRadius(total, theme)
+  const ro = defaultClusterRadius(cluster, theme)
   /**
    * Boîte du sprite : le donut, et RIEN d'autre (demi-trait de contour compris).
    *
@@ -193,17 +193,28 @@ export function DefaultCluster({
         <g className="m3d-cluster-core" style={{ pointerEvents: 'none' }}>
           <circle cx={C} cy={C} r={cr + STROKE_W} fill={core.ring} />
           <circle cx={C} cy={C} r={cr} fill={core.core} />
-          <text
-            x={C}
-            y={C + 1}
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize={total >= text.wideFrom ? text.coreSizeWide : text.coreSize}
-            fontWeight={text.weight}
-            fill={core.text}
-          >
-            {total}
-          </text>
+          {chosen ? (
+            <image
+              href={chosen.image}
+              x={C - cr}
+              y={C - cr}
+              width={2 * cr}
+              height={2 * cr}
+              className="m3d-cluster-chosen"
+            />
+          ) : (
+            <text
+              x={C}
+              y={C + 1}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize={total >= text.wideFrom ? text.coreSizeWide : text.coreSize}
+              fontWeight={text.weight}
+              fill={core.text}
+            >
+              {total}
+            </text>
+          )}
         </g>
       </svg>
 
