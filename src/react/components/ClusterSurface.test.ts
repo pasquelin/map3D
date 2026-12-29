@@ -20,7 +20,7 @@ import { SearchRegistry } from '../../search/registry'
 import { defaultTheme } from '../../theme/defaultTheme'
 import { ConfigContext, MapContext } from '../context'
 import { ClusterSurface } from './ClusterSurface'
-import type { MenuItem } from './ContextMenu'
+import type { MenuItem } from '../../menu'
 import { MarkerLayer } from './MarkerLayer'
 
 // Vrai ellipsoïde, vraie caméra, vrais registres : seule la boucle WebGL manque. La question
@@ -131,7 +131,8 @@ const render = (layers: Layer[], clustering: Partial<ClusteringConfig>) => {
           MapContext.Provider,
           { value },
           ...layers.map((l, i) => createElement(MarkerLayer, { key: i, ...l })),
-          createElement(ClusterSurface),
+          // Clé : une couche en moins ne doit pas remonter la surface.
+          createElement(ClusterSurface, { key: 'surface' }),
         ),
       ),
     ),
@@ -194,6 +195,79 @@ describe('ClusterSurface — pastille inséparable', () => {
     fire(rows()[0]!, 'click')
     expect(open).toHaveBeenCalledOnce()
     expect(rows()).toEqual([])
+  })
+
+  describe('les données vivent pendant que le menu est ouvert', () => {
+    const onSelect = vi.fn()
+    const open = vi.fn()
+    const menu = (m: MarkerData): MenuItem[] => [
+      { label: `Ouvrir ${m.title}`, disabled: m.type === 'closed', onSelect: () => open(m) },
+    ]
+    /** Une couche témoin, et celle du marker suivi. */
+    const show = async (points: MarkerData[] | null, menuOf = menu) => {
+      const layers: Layer[] = [{ points: [witness] }]
+      if (points) layers.push({ points, onSelect, menu: menuOf })
+      render(layers, { inseparable: 'list' })
+      // L'index se reconstruit en microtâche.
+      await act(async () => {})
+    }
+    const witness = marker('témoin')
+    const pick = () =>
+      fire(
+        rows().find((r) => r.textContent === 'Alerte a')!,
+        'click',
+      )
+
+    beforeEach(async () => {
+      onSelect.mockClear()
+      open.mockClear()
+      setup(15)
+      await show([marker('a')])
+      fire(chip(), 'click')
+    })
+
+    it('ferme le menu du marker choisi quand ce marker disparaît', async () => {
+      pick()
+      await show([marker('b')])
+      expect(rows()).toEqual([])
+    })
+
+    it('ferme le menu du marker choisi quand sa couche disparaît', async () => {
+      pick()
+      await show(null)
+      expect(rows()).toEqual([])
+    })
+
+    it('grise une entrée devenue inactive, par les données ou par le menu de l’hôte', async () => {
+      pick()
+      await show([{ ...marker('a'), type: 'closed' }])
+      fire(rows()[0]!, 'click')
+      expect(open).not.toHaveBeenCalled()
+      const points = [marker('a')]
+      await show(points)
+      expect(rows()[0]!.getAttribute('aria-disabled')).not.toBe('true')
+      await show(points, () => [{ label: 'Ouvrir', disabled: true, onSelect: () => open() }])
+      fire(rows()[0]!, 'click')
+      expect(open).not.toHaveBeenCalled()
+    })
+
+    it('un marker qui bouge garde son menu, sans rejouer le clic, et l’action vise le marker courant', async () => {
+      pick()
+      const moved = marker('a', north(1))
+      await show([moved])
+      expect(labels()).toEqual(['Ouvrir Alerte a'])
+      expect(onSelect).toHaveBeenCalledOnce()
+      fire(rows()[0]!, 'click')
+      expect(open).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(moved))
+      expect(rows()).toEqual([])
+    })
+
+    it('la liste relit ses lignes et retire celles des markers disparus', async () => {
+      await show([{ ...marker('a'), title: 'Renommée' }])
+      expect(labels().sort()).toEqual(['Alerte témoin', 'Renommée'])
+      await show(null)
+      expect(labels()).toEqual(['Alerte témoin'])
+    })
   })
 
   it('se ferme à Échap, au clic ailleurs et au second clic sur la pastille', () => {

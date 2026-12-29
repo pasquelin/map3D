@@ -1273,7 +1273,7 @@ const WHEEL_SURFACE_ATTR = "data-m3d-wheel-surface";
 | `MarkersSpec` | [MARKERS.md](MARKERS.md) | [src/react/mapConfig.ts](https://github.com/pasquelin/map3D/blob/main/src/react/mapConfig.ts) |
 | `MatrixEntry` | [RELATIONS.md](RELATIONS.md) | [src/relations/providers/RoutingProvider.ts](https://github.com/pasquelin/map3D/blob/main/src/relations/providers/RoutingProvider.ts) |
 | `MeasureTool` | — | [src/layers/DrawLayer.ts](https://github.com/pasquelin/map3D/blob/main/src/layers/DrawLayer.ts) |
-| `MenuItem` | [BUILDINGS.md](BUILDINGS.md) | [src/react/components/ContextMenu.tsx](https://github.com/pasquelin/map3D/blob/main/src/react/components/ContextMenu.tsx) |
+| `MenuItem` | [BUILDINGS.md](BUILDINGS.md) | [src/menu.ts](https://github.com/pasquelin/map3D/blob/main/src/menu.ts) |
 | `MilSymAffiliation` | — | [src/symbols/providers/milSymCatalog.ts](https://github.com/pasquelin/map3D/blob/main/src/symbols/providers/milSymCatalog.ts) |
 | `MilSymEntry` | [SYMBOLS.md](SYMBOLS.md) | [src/symbols/providers/milSymCatalog.ts](https://github.com/pasquelin/map3D/blob/main/src/symbols/providers/milSymCatalog.ts) |
 | `MilSymRendererOptions` | — | [src/symbols/providers/milSymRenderer.ts](https://github.com/pasquelin/map3D/blob/main/src/symbols/providers/milSymRenderer.ts) |
@@ -1821,6 +1821,7 @@ type ClusterRow = {
   icon?: string;
   color: string;
   activate(modifiers: PickModifiers): MenuItem[];
+  menu(): MenuItem[];
 };
 
 type ClusterSurfaceProps = {

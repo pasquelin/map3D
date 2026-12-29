@@ -498,7 +498,8 @@ Un marker qui signale une personne à secourir ne doit jamais quitter sa vraie p
 
 Le menu est celui des markers : flèches et Entrée au clavier, fermeture par Échap, par un clic
 ailleurs ou par la molette. Il suit la pastille quand la caméra bouge. Une longue liste passe en
-colonnes, sans défilement.
+colonnes, sans défilement. Ses entrées suivent les données ; il se ferme si ses markers
+disparaissent.
 
 ### Apparence
 

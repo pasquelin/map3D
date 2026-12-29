@@ -318,7 +318,8 @@ surface lui rend (`absorbed` : agrégés dans une pastille, à ne pas poser ; `m
 décollés par l'éventail). Elle ne connaît ni les autres couches, ni les pastilles.
 
 `row` ne sert qu'avec `clustering.inseparable: 'list'`. Sans elle, le point est listé par son
-titre, sans action.
+titre, sans action. `ClusterRow.menu()` est relu tant que le menu est ouvert : aucun effet de bord.
+Quand il change sans que les points changent, appelle `engine.clusters.rows.itemsChanged()`.
 
 `key` préfixe les uid du registre : deux couches peuvent porter le même id métier, et un
 rang attribué à l'inscription changerait à chaque remontage — donc tous les uid, le cache

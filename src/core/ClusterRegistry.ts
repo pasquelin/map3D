@@ -1,7 +1,7 @@
 import type { MarkerData } from '../data/types'
-import type { MenuItem } from '../react/components/ContextMenu'
+import type { MenuItem } from '../menu'
 import type { LatLng } from '../shared'
-import { ProviderRegistry } from './ProviderRegistry'
+import { ChangeNotifier, ProviderRegistry } from './ProviderRegistry'
 import type { PickModifiers } from './Selectables'
 
 /**
@@ -60,6 +60,8 @@ export type ClusterRow = {
    * donc aucun nœud où l'accrocher. Tableau vide : rien à ouvrir.
    */
   activate(modifiers: PickModifiers): MenuItem[]
+  /** Menu du marker, sans l'effet du clic : relu tant qu'il est ouvert. */
+  menu(): MenuItem[]
 }
 
 /**
@@ -106,6 +108,9 @@ export type ClusterContributor = {
  * décisions. Le calcul vit dans la surface de clusters, seule à connaître la caméra.
  */
 export class ClusterRegistry extends ProviderRegistry<ClusterContributor> {
+  /** Les lignes (`row`) ont changé sans que les points bougent : rien à regrouper. */
+  readonly rows = new ChangeNotifier()
+
   /** Dernier placement diffusé, par couche — cf. `place`. */
   private readonly last = new WeakMap<ClusterContributor, ClusterPlacement>()
 

@@ -503,7 +503,7 @@ export { RemoveButton } from './react/components/RemoveButton'
 export type { RemoveButtonProps } from './react/components/RemoveButton'
 export { REMOVE_ICON_PATH } from './core/removeButton'
 export { ContextMenu } from './react/components/ContextMenu'
-export type { MenuItem } from './react/components/ContextMenu'
+export type { MenuItem } from './menu'
 export type { BuildingHit, BuildingHighlight, BuildingInfo, BuildingRef } from './core/MapEngine'
 
 // ── Moteur de relations (liens par tags + routage réel) ──

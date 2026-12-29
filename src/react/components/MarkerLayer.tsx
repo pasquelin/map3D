@@ -15,7 +15,8 @@ import { useTagRegistry } from '../hooks/useTagRegistry'
 import { useMarkerRegistries } from '../hooks/useMarkerRegistries'
 import { createTitleCache } from '../../search/match'
 import { useConfig, useMapContext } from '../context'
-import { ContextMenu, type MenuItem } from './ContextMenu'
+import type { MenuItem } from '../../menu'
+import { ContextMenu } from './ContextMenu'
 import { DefaultMarker } from './DefaultMarker'
 import { hasTipContent, MarkerTip } from './MarkerTip'
 import { useDismiss } from './useDismiss'
@@ -431,6 +432,10 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
             const current = pointsByIdRef.current.get(latest.current.getId(marker))
             return current ? activateRef.current(current, ev) : []
           },
+          menu: () => {
+            const current = pointsByIdRef.current.get(latest.current.getId(marker))
+            return (current && latest.current.menu?.(current)) ?? []
+          },
         }
       },
     }
@@ -473,6 +478,12 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
     engine.markers.itemsChanged()
     recompute()
   }, [rendered, recompute, engine])
+
+  // L'hôte peut griser une entrée sans toucher aux points : le menu ouvert depuis la liste
+  // d'une pastille se relit alors, comme celui d'un marker posé.
+  useEffect(() => {
+    engine.clusters.rows.itemsChanged()
+  }, [engine, props.menu])
 
   // Câblage des registres (sélection marquee, inventaire loupe, recherche) —
   // cf. `useMarkerRegistries`. Le registre tags est à part (`useTagRegistry`, appelé

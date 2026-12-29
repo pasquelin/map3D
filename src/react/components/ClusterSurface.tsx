@@ -18,7 +18,7 @@ import type { VisualNode } from '../../core/MarkerQuery'
 import * as THREE from 'three'
 import type { MarkerLayer as CoreMarkerLayer, OverlayItem } from '../../layers/MarkerLayer'
 import type { ScreenPoint } from '../../core/Projection'
-import type { SelectableGeometry, SelectableScreenItem } from '../../core/Selectables'
+import type { PickModifiers, SelectableGeometry, SelectableScreenItem } from '../../core/Selectables'
 import { isWithinViewDistance } from '../../layers/markerCull'
 import {
   ClusterEngine,
@@ -36,7 +36,8 @@ import { useEntriesSignature } from '../hooks/useEntriesSignature'
 import { useOverlayLayer } from '../hooks/useOverlayLayer'
 import { useGroundedView } from '../hooks/usePedestrian'
 import { LEADER_LIFT_PX } from '../../style/css/markers'
-import { ContextMenu, type MenuItem } from './ContextMenu'
+import type { MenuItem } from '../../menu'
+import { ContextMenu } from './ContextMenu'
 import { DefaultCluster, defaultClusterRadius } from './DefaultCluster'
 import { hasTipContent, MarkerTip } from './MarkerTip'
 import { markerName, svgToDataUri } from './MarkerLayer'
@@ -96,8 +97,15 @@ type OpenMenu = {
   top: number
   items: MenuItem[]
   byKeyboard: boolean
-  picked: boolean
+  /** Markers listés, par uid (couche + id) : les entrées se relisent sur les données courantes. */
+  members: readonly string[]
+  /** Uid du marker choisi ; `null` tant que la liste est affichée. */
+  picked: string | null
+  modifiers: PickModifiers
 }
+
+/** Même menu, entrées relues ou non : une relecture en attente ne le rend pas étranger. */
+const isSameMenu = (a: OpenMenu | null, b: OpenMenu): boolean => a?.key === b.key && a.picked === b.picked
 
 /** Écart à l'arrivée, en part de l'altitude visée, sous lequel un vol n'apporte plus rien. */
 const ARRIVED_RATIO = 0.05
@@ -162,6 +170,8 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
   // qui vient d'absorber des markers sélectionnés doit en hériter (union sur la pastille).
   const appliedIdsRef = useRef<ReadonlySet<string | number>>(new Set())
   const [rev, signature] = useEntriesSignature()
+  /** Relit le menu ouvert — posé à chaque rendu, appelé hors cycle React. */
+  const refreshMenuRef = useRef(() => {})
 
   const clusterSize = size ?? Math.round(theme.markers.size * theme.clusters.sizeRatio)
   const latest = useRef({ chrome, clustering, config, theme, clusterSize, grounded })
@@ -396,6 +406,7 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
       // Les couches doivent reprendre la main sur tous leurs points.
       engine.clusters.place(new Map())
       recompute()
+      setMenu(null)
       return
     }
     const rebuild = () => {
@@ -433,6 +444,7 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
       )
       engineRef.current = index
       recompute()
+      refreshMenuRef.current()
     }
     // Reconstruire coûte un balayage de TOUTES les couches et un index supercluster
     // en O(n log n). K couches qui signalent un changement dans le même tick — leur
@@ -638,6 +650,40 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
     return engine.on('camera', follow)
   }, [engine, menu])
 
+  /** Entrées d'un menu, lues sur les données courantes. Vide : ses markers ont disparu. */
+  const menuItemsOf = useCallback((at: Omit<OpenMenu, 'items'>): MenuItem[] => {
+    if (at.picked !== null) {
+      const point = byUidRef.current.get(at.picked)
+      return point?.owner.row?.(point.marker).menu() ?? []
+    }
+    return at.members.flatMap((uid): MenuItem[] => {
+      const point = byUidRef.current.get(uid)
+      if (!point) return []
+      const row = point.owner.row?.(point.marker)
+      if (!row) return [{ label: markerName(point.marker), disabled: true }]
+      const { avatar, icon, color } = row
+      return [
+        {
+          label: row.label,
+          icon: avatar || icon ? <Swatch avatar={avatar} icon={icon} color={color} /> : undefined,
+          swatch: color,
+          onSelect: () => {
+            const items = row.activate(at.modifiers)
+            if (items.length > 0) setMenu({ ...at, picked: uid, items })
+          },
+        },
+      ]
+    })
+  }, [])
+
+  refreshMenuRef.current = () => {
+    if (!menu) return
+    const items = menuItemsOf(menu)
+    if (items.length === 0) dismissMenu()
+    else setMenu((cur) => (isSameMenu(cur, menu) ? { ...menu, items } : cur))
+  }
+  useEffect(() => engine.clusters.rows.onItemsChanged(() => refreshMenuRef.current()), [engine])
+
   /** Ouvre la liste des markers d'une pastille, au point du clic. */
   const openMembers = useCallback(
     (
@@ -661,24 +707,13 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
         left: (byKeyboard ? box!.left + box!.width / 2 : ev.clientX) - rect.left,
         top: (byKeyboard ? box!.top + box!.height / 2 : ev.clientY) - rect.top,
         byKeyboard,
+        members: members.map((p) => p.uid),
+        picked: null,
+        modifiers: ev,
       }
-      const items = members.map(({ marker, owner }): MenuItem => {
-        const row = owner.row?.(marker)
-        if (!row) return { label: markerName(marker), disabled: true }
-        const { avatar, icon, color } = row
-        return {
-          label: row.label,
-          icon: avatar || icon ? <Swatch avatar={avatar} icon={icon} color={color} /> : undefined,
-          swatch: color,
-          onSelect: () => {
-            const actions = row.activate(ev)
-            if (actions.length > 0) setMenu({ ...at, items: actions, picked: true })
-          },
-        }
-      })
-      setMenu((cur) => (cur?.key === key ? null : { ...at, items, picked: false }))
+      setMenu((cur) => (cur?.key === key ? null : { ...at, items: menuItemsOf(at) }))
     },
-    [engine, root],
+    [engine, menuItemsOf, root],
   )
 
   /**
@@ -881,7 +916,7 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
               // Choisir une ligne vient peut-être d'ouvrir le menu du marker : ne fermer que celui-ci.
               onClose={() => {
                 returnFocus()
-                setMenu((cur) => (cur === menu ? null : cur))
+                setMenu((cur) => (isSameMenu(cur, menu) ? null : cur))
               }}
               style={{ left: menu.left, top: menu.top }}
               panelRef={setMenuPanel}

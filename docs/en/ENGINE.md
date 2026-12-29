@@ -317,7 +317,8 @@ surface hands back (`absorbed`: aggregated into a chip, not to be placed; `moved
 detached by the fan-out). It knows neither the other layers nor the chips.
 
 `row` is only used with `clustering.inseparable: 'list'`. Without it, the point is listed by
-its title, with no action.
+its title, with no action. `ClusterRow.menu()` is read again while the menu is open: no side effects.
+When it changes but the points do not, call `engine.clusters.rows.itemsChanged()`.
 
 `key` prefixes the registry's uids: two layers may carry the same business id, and a rank
 assigned at registration would change on every remount — hence every uid, the index's leaf
