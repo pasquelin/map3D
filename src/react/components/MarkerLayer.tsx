@@ -80,9 +80,10 @@ export type MarkerLayerProps<T> = {
    *
    * `{ enabled: false, core: true }` met en avant un marker d'une autre couche, de même
    * `id` : seul, il est posé par-dessus ; pris dans une pastille, il en devient le centre
-   * (icône et `size` de cette couche), et l'anneau compte les autres.
+   * (icône et `size` de cette couche), et l'anneau compte les autres. `coreMinZoom` réserve
+   * ce centre aux vues proches : en dessous, la pastille affiche son total et compte tout.
    */
-  cluster?: { enabled: boolean; core?: boolean }
+  cluster?: { enabled: boolean; core?: boolean; coreMinZoom?: number }
   /** Icône **SVG** (markup) d'un marker, rendue en `<img>` DOM ancrée à la carte. */
   icon?: (p: MarkerData<T>) => string
   /**
@@ -401,6 +402,7 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
 
   /** `activate` courant, lu par le contributeur ci-dessous qui survit à ses rendus. */
   const clusterCore = props.cluster?.core === true
+  const coreMinZoom = props.cluster?.coreMinZoom
   const activateRef = useRef<(marker: MarkerData<T>, ev: PickModifiers) => MenuItem[]>(() => [])
 
   // Contribution au regroupement COMMUN de la carte. La couche donne ses points et
@@ -426,6 +428,7 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
         recompute()
       },
       coreSize: clusterCore ? () => latest.current.markerSize : undefined,
+      coreMinZoom,
       row: (m) => {
         const marker = m as MarkerData<T>
         const { icon, typeLabel, theme: th } = latest.current
@@ -447,7 +450,7 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
       },
     }
     return engine.clusters.register(contributor)
-  }, [engine, clusterSource, props.cluster?.enabled, clusterCore, recompute])
+  }, [engine, clusterSource, props.cluster?.enabled, clusterCore, coreMinZoom, recompute])
 
   // Les DONNÉES ont changé. L'index par id porte les points COMPLETS pour `markerById`
   // (loupe/recherche : voler sur un marker à tout zoom). Le provider de SÉLECTION, lui,

@@ -6,6 +6,18 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+## [0.12.1] — 2026-12-29
+
+### Ajouté
+
+- **`cluster.coreMinZoom`** : zoom à partir duquel un marker mis en avant (`core`) prend le centre de sa pastille. En
+  dessous, la pastille reste ordinaire : total au centre, marker choisi compté avec les autres.
+  `ClusterContributor.coreMinZoom` le porte.
+
+### Corrigé
+
+- **Infobulle d'une pastille d'un seul type** : au survol du centre, elle décrit la pastille entière et non sa part.
+
 ## [0.12.0] — 2026-12-29
 
 ### Ajouté

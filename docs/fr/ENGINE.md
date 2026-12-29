@@ -311,6 +311,7 @@ type ClusterContributor = {
   place(placement: ClusterPlacement): void // ce qu'elle doit poser, et où
   row?(m: MarkerData): ClusterRow          // sa ligne dans la liste d'une pastille, et son clic
   coreSize?(): number                      // met en avant : ses markers deviennent le centre des pastilles
+  coreMinZoom?: number                     // zoom à partir duquel ils prennent ce centre
 }
 ```
 

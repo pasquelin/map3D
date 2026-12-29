@@ -310,6 +310,7 @@ type ClusterContributor = {
   place(placement: ClusterPlacement): void // what it must place, and where
   row?(m: MarkerData): ClusterRow          // its row in a chip's list, and its click
   coreSize?(): number                      // highlight: its markers become the centre of the chips
+  coreMinZoom?: number                     // zoom from which they take this centre
 }
 ```
 

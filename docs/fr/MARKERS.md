@@ -497,6 +497,9 @@ Pour garder un marker choisi visible dans son groupe, répétez-le dans une couc
 Seul, il est posé par-dessus. Pris dans une pastille, il en devient le centre, à sa position exacte, et l'anneau
 compte les autres.
 
+`cluster={{ enabled: false, core: true, coreMinZoom: 16 }}` réserve ce centre aux vues proches. Sous ce zoom, la
+pastille reste ordinaire : le total au centre, et le marker choisi compté avec les autres.
+
 `inseparable: 'list'` coupe l'éventail :
 
 ```tsx
