@@ -190,7 +190,8 @@ export function DefaultCluster({
             </g>
           )
         })}
-        <g className="m3d-cluster-core" style={{ pointerEvents: 'none' }}>
+        {/* Reçoit le survol : une pastille d'un seul type est un disque plein, dont la part passe sous le centre. */}
+        <g className="m3d-cluster-core">
           <circle cx={C} cy={C} r={cr + STROKE_W} fill={core.ring} />
           <circle cx={C} cy={C} r={cr} fill={core.core} />
           {chosen ? (

@@ -1773,6 +1773,7 @@ type ClusterContributor = {
   place(placement: ClusterPlacement): void;
   row?(m: MarkerData): ClusterRow;
   coreSize?(): number;
+  coreMinZoom?: number;
 };
 
 type ClusterEntry = {
@@ -3461,6 +3462,7 @@ type MarkerLayerProps<T> = {
   cluster?: {
     enabled: boolean;
     core?: boolean;
+    coreMinZoom?: number;
   };
   icon?: (p: MarkerData<T>) => string;
   typeLabel?: (type: string) => string;

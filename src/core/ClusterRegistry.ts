@@ -99,6 +99,8 @@ export type ClusterContributor = {
    * diamètre (px), et la couche ne le pose plus.
    */
   coreSize?(): number
+  /** Avec `coreSize` : zoom de vue à partir duquel le marker prend le centre. En dessous, la pastille reste ordinaire. */
+  coreMinZoom?: number
 }
 
 /**
