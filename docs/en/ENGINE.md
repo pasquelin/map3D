@@ -309,6 +309,7 @@ type ClusterContributor = {
   idOf(m: MarkerData): string | number     // its key, as the layer sees it
   place(placement: ClusterPlacement): void // what it must place, and where
   row?(m: MarkerData): ClusterRow          // its row in a chip's list, and its click
+  coreSize?(): number                      // highlight: its markers become the centre of the chips
 }
 ```
 
@@ -316,7 +317,10 @@ The contract is two gestures: the layer **gives** its points, and **places** wha
 surface hands back (`absorbed`: aggregated into a chip, not to be placed; `moved`:
 detached by the fan-out). It knows neither the other layers nor the chips.
 
-`row` is only used with `clustering.inseparable: 'list'`. Without it, the point is listed by
+`coreSize` changes the role of the layer: its points are no longer grouped. By their `id`, they point to markers of
+other layers. The one that a chip takes in becomes its centre, at this diameter, with the image of `row`.
+
+`row` is used with `clustering.inseparable: 'list'` and for the image of a `coreSize`. Without it, the point is listed by
 its title, with no action. `ClusterRow.menu()` is read again while the menu is open: no side effects.
 When it changes but the points do not, call `engine.clusters.rows.itemsChanged()`.
 

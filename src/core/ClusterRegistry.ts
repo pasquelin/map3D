@@ -93,6 +93,12 @@ export type ClusterContributor = {
    * Absente, le point est listé par son titre, sans action.
    */
   row?(m: MarkerData): ClusterRow
+  /**
+   * Présent, la couche ne donne rien à regrouper : elle met en avant des markers d'autres
+   * couches, reconnus par leur id. Celui qu'une pastille agrège en devient le centre, à ce
+   * diamètre (px), et la couche ne le pose plus.
+   */
+  coreSize?(): number
 }
 
 /**
@@ -118,7 +124,21 @@ export class ClusterRegistry extends ProviderRegistry<ClusterContributor> {
   allPoints(): ClusterPoint[] {
     const out: ClusterPoint[] = []
     for (const owner of this.providers) {
+      if (owner.coreSize) continue
       for (const marker of owner.points()) out.push({ uid: `${owner.key}/${owner.idOf(marker)}`, marker, owner })
+    }
+    return out
+  }
+
+  /** Markers mis en avant par les couches `coreSize`, par id. */
+  corePoints(): Map<string | number, ClusterPoint> {
+    const out = new Map<string | number, ClusterPoint>()
+    for (const owner of this.providers) {
+      if (!owner.coreSize) continue
+      for (const marker of owner.points()) {
+        const id = owner.idOf(marker)
+        out.set(id, { uid: `${owner.key}/${id}`, marker, owner })
+      }
     }
     return out
   }

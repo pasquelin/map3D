@@ -6,12 +6,18 @@ en `0.x`, une version mineure peut casser l'API — les ruptures sont listées i
 
 ## [Non publié]
 
+## [0.12.0] — 2026-12-29
+
 ### Ajouté
 
 - **Liste des markers superposés** : `config.clustering.inseparable: 'list'`. Les markers qu'aucun zoom ne sépare
   restent à leur vraie position, et le clic sur leur pastille ouvre un menu qui les liste. Choisir une ligne agit
   comme un clic sur ce marker : même `onSelect`, même `menu`. Le défaut, `'spiderfy'`, garde l'éventail.
   Une couche écrite à la main fournit sa ligne par `ClusterContributor.row` (facultatif).
+- **Marker mis en avant au centre de sa pastille** : `cluster: { enabled: false, core: true }` sur une couche qui répète
+  un marker d'une autre couche (même `id`). Seul, il est posé par-dessus ; pris dans une pastille, il en devient le
+  centre, à sa position exacte, et l'anneau compte les autres. `ClusterInfo.core` et `ClusterContributor.coreSize`
+  le portent.
 - `<ContextMenu autoFocus>` : focus sur la première entrée, pour un menu ouvert au clavier.
 - `Camera.clampAltitude` est publique.
 

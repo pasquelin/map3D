@@ -1772,6 +1772,7 @@ type ClusterContributor = {
   idOf(m: MarkerData): string | number;
   place(placement: ClusterPlacement): void;
   row?(m: MarkerData): ClusterRow;
+  coreSize?(): number;
 };
 
 type ClusterEntry = {
@@ -1793,6 +1794,13 @@ type ClusterInfo = {
   counts: Record<string, number>;
   types: string[];
   position: LatLng;
+  core?: {
+    id: string | number;
+    type: string;
+    image: string;
+    size: number;
+    attention: boolean;
+  };
 };
 
 type ClusteringConfig = {
@@ -3452,6 +3460,7 @@ type MarkerLayerProps<T> = {
   getId?: (p: MarkerData<T>) => string | number;
   cluster?: {
     enabled: boolean;
+    core?: boolean;
   };
   icon?: (p: MarkerData<T>) => string;
   typeLabel?: (type: string) => string;

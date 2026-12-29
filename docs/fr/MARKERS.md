@@ -444,6 +444,7 @@ leurs types.
 | `config.clustering` | l'algorithme : `radius` (px écran), `minPoints`, `maxZoom`, `spiderfyZoom`, `inseparable` (éventail ou liste) |
 | `<Map cluster>` | l'apparence : `icon`, `typeIcon`, `typeLabel`, `tooltip`, `size` — `false` coupe le regroupement |
 | `<MarkerLayer cluster={{ enabled: false }}>` | retire UNE couche du regroupement (un point de suivi qu'on veut toujours voir seul) |
+| `<MarkerLayer cluster={{ enabled: false, core: true }}>` | met en avant un marker d'une autre couche (même `id`) : il devient le centre de la pastille qui l'agrège |
 
 Le partage des rôles : la carte décide **où est le regroupement**, chaque couche décide
 **à quoi ressemblent ses markers** (icône, menu, infobulle, drag). Une couche ne pose
@@ -482,6 +483,20 @@ markers de plusieurs couches, rien ne garantit un `data` commun.
 ### Une liste au lieu de l'éventail
 
 Un marker qui signale une personne à secourir ne doit jamais quitter sa vraie position.
+Pour garder un marker choisi visible dans son groupe, répétez-le dans une couche `core` (même `id`) :
+
+```tsx
+<MarkerLayer
+  points={[{ ...chosen, new: true }]}
+  icon={bigIcon}
+  size={60}
+  cluster={{ enabled: false, core: true }}
+/>
+```
+
+Seul, il est posé par-dessus. Pris dans une pastille, il en devient le centre, à sa position exacte, et l'anneau
+compte les autres.
+
 `inseparable: 'list'` coupe l'éventail :
 
 ```tsx

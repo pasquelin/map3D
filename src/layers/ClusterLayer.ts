@@ -14,6 +14,11 @@ export type ClusterInfo = {
   /** Types présents, triés par compte décroissant (dominant en premier). */
   types: string[]
   position: LatLng
+  /**
+   * Marker mis en avant, au centre à la place du total (cf. `cluster.core` d'une couche).
+   * `counts` et `types` ne portent alors que les autres ; `total` le compte toujours.
+   */
+  core?: { id: string | number; type: string; image: string; size: number; attention: boolean }
 }
 
 /**

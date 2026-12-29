@@ -104,8 +104,23 @@ type OpenMenu = {
   modifiers: PickModifiers
 }
 
+/** Résumé d'une pastille dont le centre est `core` : à sa position, l'anneau sans lui. */
+function withCore(counts: Record<string, number>, { marker, owner }: ClusterPoint, type: string): ClusterInfo {
+  const others = { ...counts, [type]: counts[type]! - 1 }
+  if (!others[type]) delete others[type]
+  const info = clusterInfoFromCounts(others, marker.position)
+  const row = owner.row?.(marker)
+  const image = row?.avatar ?? row?.icon
+  if (!image) return clusterInfoFromCounts(counts, marker.position)
+  const core = { id: owner.idOf(marker), type, image, size: owner.coreSize!(), attention: marker.new === true }
+  return { ...info, total: info.total + 1, core }
+}
+
 /** Même menu, entrées relues ou non : une relecture en attente ne le rend pas étranger. */
 const isSameMenu = (a: OpenMenu | null, b: OpenMenu): boolean => a?.key === b.key && a.picked === b.picked
+
+/** Diamètre de départ du sonar, en part du rayon : il naît caché sous la pastille et la dépasse d'une moitié. */
+const SONAR_RATIO = 1.4
 
 /** Écart à l'arrivée, en part de l'altitude visée, sous lequel un vol n'apporte plus rien. */
 const ARRIVED_RATIO = 0.05
@@ -354,6 +369,7 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
         !atGround &&
         latest.current.clustering.inseparable === 'spiderfy' &&
         view.zoom >= latest.current.clustering.maxZoom - spiderfy.zoomEpsilon
+      const cores = engine.clusters.corePoints()
       for (const bin of bins) {
         const solo = bin.members.length === 1 ? bin.members[0]! : null
         // Un marker seul dans son disque n'est PAS un regroupement : sa couche le pose
@@ -376,9 +392,19 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
         // Clé stable : celle du membre de DEVANT. Elle survit à la rotation tant qu'il
         // reste le plus proche → le nœud DOM persiste, seul son contenu se met à jour.
         const key = solo ? solo.key : `grp:${bin.members[0]!.key}`
-        items.push({ id: key, position: bin.position, animateEnter: solo ? undefined : false })
-        nodes.set(key, { cluster: clusterInfoFromCounts(bin.counts, bin.position), members: bin.members })
-        forEachLeaf(bin.members, (p) => placementOf(p.owner).absorbed.add(p.owner.idOf(p.marker)))
+        let core: ClusterPoint | undefined
+        let coreType = ''
+        forEachLeaf(bin.members, (p) => {
+          const id = p.owner.idOf(p.marker)
+          placementOf(p.owner).absorbed.add(id)
+          if (core || !cores.has(id)) return
+          core = cores.get(id)
+          coreType = p.marker.type
+        })
+        const cluster = core ? withCore(bin.counts, core, coreType) : clusterInfoFromCounts(bin.counts, bin.position)
+        if (core) placementOf(core.owner).absorbed.add(core.owner.idOf(core.marker))
+        items.push({ id: key, position: cluster.position, animateEnter: solo ? undefined : false })
+        nodes.set(key, { cluster, members: bin.members })
       }
     }
 
@@ -568,7 +594,7 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
           const world = engine.projection.latLngToWorld(node.cluster.position, clusterScratchVec)
           const s = engine.projection.worldToScreen(world, engine.threeCamera, clusterScratchScreen)
           if (s.z > 1) continue
-          const ringR = ch.icon ? cs / 2 : defaultClusterRadius(node.cluster.total, th)
+          const ringR = ch.icon ? cs / 2 : defaultClusterRadius(node.cluster, th)
           // La pastille est RELEVÉE du leader line (comme un marker) : cercler le badge
           // visible, pas l'ancre au sol — sinon décalage vertical.
           out.push({ kind: 'circle', cx: s.sx, cy: s.sy - LEADER_LIFT_PX, r: ringR + th.clusters.selectedGapPx })
@@ -828,14 +854,16 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
             ? chrome.tooltip(node.cluster, membersOf(key))
             : chrome.tooltip(
                 node.cluster,
-                membersOf(key).filter((m) => m.type === segment),
+                leavesOf(node.members)
+                  .filter((p) => p.marker.type === segment && p.owner.idOf(p.marker) !== node.cluster.core?.id)
+                  .map((p) => p.marker),
                 segment,
               )
           : null
       // Ancrage de l'infobulle : au-dessus du VISUEL réel — donut par défaut (rayon
       // dépendant du total) ou pastille custom.
       const tipLift =
-        (chrome.icon ? clusterSize / 2 : defaultClusterRadius(node.cluster.total, theme)) + theme.markers.tipGapPx
+        (chrome.icon ? clusterSize / 2 : defaultClusterRadius(node.cluster, theme)) + theme.markers.tipGapPx
       out.push(
         createPortal(
           <>
@@ -869,6 +897,14 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
                   : undefined
               }
             >
+              {node.cluster.core?.attention && (
+                <span
+                  className="m3d-sonar"
+                  style={
+                    { '--m3d-selring': `${SONAR_RATIO * defaultClusterRadius(node.cluster, theme)}px` } as CSSProperties
+                  }
+                />
+              )}
               {content}
             </MarkerContent>
             {hasTipContent(tip) && (
@@ -900,6 +936,7 @@ export function ClusterSurface({ enabled = true, size, ...chrome }: ClusterSurfa
     chrome.typeLabel,
     chrome.tooltip,
     membersOf,
+    leavesOf,
     handleClick,
   ])
 

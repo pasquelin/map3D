@@ -77,8 +77,12 @@ export type MarkerLayerProps<T> = {
    * `{ enabled: false }` retire la couche du regroupement : ses markers restent
    * posés un par un, quoi qu'il y ait autour (un point de suivi qu'on veut toujours
    * voir seul).
+   *
+   * `{ enabled: false, core: true }` met en avant un marker d'une autre couche, de même
+   * `id` : seul, il est posé par-dessus ; pris dans une pastille, il en devient le centre
+   * (icône et `size` de cette couche), et l'anneau compte les autres.
    */
-  cluster?: { enabled: boolean }
+  cluster?: { enabled: boolean; core?: boolean }
   /** Icône **SVG** (markup) d'un marker, rendue en `<img>` DOM ancrée à la carte. */
   icon?: (p: MarkerData<T>) => string
   /**
@@ -312,6 +316,7 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
     /** `points` moins les statiques masqués par le zoom — ce qui est POSÉ sur la carte. */
     rendered,
     getId,
+    markerSize,
     ringSize,
     avatarRing,
     onSelect: props.onSelect,
@@ -395,6 +400,7 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
   }, [coreRef, signature])
 
   /** `activate` courant, lu par le contributeur ci-dessous qui survit à ses rendus. */
+  const clusterCore = props.cluster?.core === true
   const activateRef = useRef<(marker: MarkerData<T>, ev: PickModifiers) => MenuItem[]>(() => [])
 
   // Contribution au regroupement COMMUN de la carte. La couche donne ses points et
@@ -402,7 +408,7 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
   // couches. `cluster: { enabled: false }` l'en sort — ses markers restent alors
   // toujours posés individuellement (un point de suivi qu'on veut voir en permanence).
   useEffect(() => {
-    if (props.cluster?.enabled === false) {
+    if (props.cluster?.enabled === false && !clusterCore) {
       placementRef.current = NO_PLACEMENT
       recompute()
       return
@@ -419,6 +425,7 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
         placementRef.current = placement
         recompute()
       },
+      coreSize: clusterCore ? () => latest.current.markerSize : undefined,
       row: (m) => {
         const marker = m as MarkerData<T>
         const { icon, typeLabel, theme: th } = latest.current
@@ -440,7 +447,7 @@ export function MarkerLayer<T>(props: MarkerLayerProps<T>) {
       },
     }
     return engine.clusters.register(contributor)
-  }, [engine, clusterSource, props.cluster?.enabled, recompute])
+  }, [engine, clusterSource, props.cluster?.enabled, clusterCore, recompute])
 
   // Les DONNÉES ont changé. L'index par id porte les points COMPLETS pour `markerById`
   // (loupe/recherche : voler sur un marker à tout zoom). Le provider de SÉLECTION, lui,

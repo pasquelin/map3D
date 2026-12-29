@@ -310,6 +310,7 @@ type ClusterContributor = {
   idOf(m: MarkerData): string | number     // sa clé, telle que la couche la voit
   place(placement: ClusterPlacement): void // ce qu'elle doit poser, et où
   row?(m: MarkerData): ClusterRow          // sa ligne dans la liste d'une pastille, et son clic
+  coreSize?(): number                      // met en avant : ses markers deviennent le centre des pastilles
 }
 ```
 
@@ -317,7 +318,10 @@ Le contrat tient en deux gestes : la couche **donne** ses points, et **pose** ce
 surface lui rend (`absorbed` : agrégés dans une pastille, à ne pas poser ; `moved` :
 décollés par l'éventail). Elle ne connaît ni les autres couches, ni les pastilles.
 
-`row` ne sert qu'avec `clustering.inseparable: 'list'`. Sans elle, le point est listé par son
+`coreSize` change le rôle de la couche : ses points ne sont plus regroupés. Ils désignent, par leur `id`, des
+markers d'autres couches. Celui qu'une pastille agrège en devient le centre, à ce diamètre, avec l'image de `row`.
+
+`row` sert avec `clustering.inseparable: 'list'` et pour l'image d'un `coreSize`. Sans elle, le point est listé par son
 titre, sans action. `ClusterRow.menu()` est relu tant que le menu est ouvert : aucun effet de bord.
 Quand il change sans que les points changent, appelle `engine.clusters.rows.itemsChanged()`.
 

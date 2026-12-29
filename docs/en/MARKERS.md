@@ -441,6 +441,7 @@ placed symbols group together, and the pie chart mixes their types.
 | `config.clustering` | the algorithm: `radius` (screen px), `minPoints`, `maxZoom`, `spiderfyZoom`, `inseparable` (fan or list) |
 | `<Map cluster>` | the appearance: `icon`, `typeIcon`, `typeLabel`, `tooltip`, `size` — `false` turns grouping off |
 | `<MarkerLayer cluster={{ enabled: false }}>` | takes ONE layer out of the grouping (a tracking point you always want to see on its own) |
+| `<MarkerLayer cluster={{ enabled: false, core: true }}>` | highlights a marker of another layer (same `id`): it becomes the centre of the chip that takes it in |
 
 The division of roles: the map decides **where the grouping is**, each layer decides
 **what its markers look like** (icon, menu, tooltip, dragging). A layer therefore only
@@ -480,6 +481,20 @@ markers from several layers, so nothing guarantees a common `data`.
 ### A list instead of the fan
 
 A marker that shows a person to rescue must never leave its true position.
+To keep a chosen marker visible inside its group, repeat it in a `core` layer (same `id`):
+
+```tsx
+<MarkerLayer
+  points={[{ ...chosen, new: true }]}
+  icon={bigIcon}
+  size={60}
+  cluster={{ enabled: false, core: true }}
+/>
+```
+
+Alone, it is drawn on top. Inside a cluster chip, it becomes the centre, at its exact position, and the ring counts
+the others.
+
 `inseparable: 'list'` turns the fan off:
 
 ```tsx

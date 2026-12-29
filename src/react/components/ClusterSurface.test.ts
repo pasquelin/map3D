@@ -113,7 +113,15 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-type Layer = { points: MarkerData[]; onSelect?: (m: unknown) => void; menu?: (m: MarkerData) => MenuItem[] }
+type Layer = {
+  id?: string
+  icon?: (m: MarkerData) => string
+  size?: number
+  cluster?: { enabled: boolean; core?: boolean }
+  points: MarkerData[]
+  onSelect?: (m: unknown) => void
+  menu?: (m: MarkerData) => MenuItem[]
+}
 
 const render = (layers: Layer[], clustering: Partial<ClusteringConfig>) => {
   const config = { ...defaultConfig, clustering: { ...defaultConfig.clustering, ...clustering } }
@@ -484,5 +492,57 @@ describe('ClusterSurface — pastille inséparable', () => {
     setup(19)
     render([{ points: [marker('a'), marker('b')] }], {})
     expect(chip()).toBeNull()
+  })
+})
+
+describe('marker mis en avant (`cluster.core`)', () => {
+  const chosen = (points: MarkerData[], id: string) => ({
+    points: points.filter((m) => m.id === id).map((m) => ({ ...m, new: true })),
+    icon: () => '<svg id="choisi"/>',
+    size: 60,
+    cluster: { enabled: false, core: true },
+  })
+  const event = (id: string, position = PARIS): MarkerData => ({ ...marker(id, position), type: 'event' })
+  const segments = () => [...container.querySelectorAll('.m3d-cluster-sat')].map((g) => g.textContent)
+  const images = () => container.querySelectorAll('image')
+
+  it('devient le centre de sa pastille ; l’anneau compte les autres', () => {
+    const points = [event('e1'), event('e2', north(1)), marker('a1', north(2))]
+    setup(17)
+    render([{ points }, chosen(points, 'e1')], { inseparable: 'list' })
+
+    expect(container.querySelectorAll('.m3d-cluster')).toHaveLength(1)
+    expect(images()).toHaveLength(1)
+    expect(decodeURIComponent(images()[0]!.getAttribute('href')!)).toContain('choisi')
+    expect(segments()).toEqual(['1', '1'])
+    expect(container.querySelectorAll('.m3d-marker-img')).toHaveLength(0)
+    expect(container.querySelectorAll('.m3d-sonar')).toHaveLength(1)
+  })
+
+  it('seul de son type, il ne laisse aucune part vide', () => {
+    const points = [event('e1'), marker('a1', north(1))]
+    setup(17)
+    render([{ points }, chosen(points, 'e1')], { inseparable: 'list' })
+
+    expect(segments()).toEqual(['1'])
+  })
+
+  it('hors pastille, sa couche le pose', () => {
+    const points = [event('e1'), marker('a1', north(900))]
+    setup(17)
+    render([{ points }, chosen(points, 'e1')], { inseparable: 'list' })
+
+    expect(container.querySelector('.m3d-cluster')).toBeNull()
+    expect(container.querySelectorAll('.m3d-marker-img')).toHaveLength(1)
+  })
+
+  it('le choix retiré, la pastille reprend son total', () => {
+    const points = [event('e1'), marker('a1', north(1))]
+    setup(17)
+    render([{ points }, chosen(points, 'e1')], { inseparable: 'list' })
+    render([{ points }, chosen(points, 'autre')], { inseparable: 'list' })
+
+    expect(images()).toHaveLength(0)
+    expect(container.querySelector('.m3d-cluster-core')!.textContent).toBe('2')
   })
 })
